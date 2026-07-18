@@ -1,4 +1,11 @@
 [workspace]
+resolver = "2"
 members = [
-    "crates/*"
+    "crates/*",
 ]
+
+# Shared dependency versions. Crates opt in with `foo.workspace = true` so the
+# whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
+[workspace.dependencies]
+glam = "0.33.2"
+num-traits = "0.2.19"
