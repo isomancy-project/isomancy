@@ -1,0 +1,65 @@
+# Engine — a 2D Isometric Game Engine in Rust
+
+A small 2D isometric game engine written in Rust on top of
+[`wgpu`](https://github.com/gfx-rs/wgpu) (GPU) and
+[`winit`](https://github.com/rust-windowing/winit) (windowing), together with a
+first game built on it: a simple, walkable hex-grid isometric scene.
+
+The project has two goals at once:
+
+- **Learn** how a game engine works by building each subsystem — rendering, ECS,
+  physics, input, assets, persistence — by hand rather than consuming an
+  off-the-shelf engine.
+- End up with a **reusable** engine capable of powering more simple 2D isometric
+  games later.
+
+It is intentionally *not* meant to be all-powerful — the priority is making one
+simple isometric game work well first.
+
+> **Status: early scaffolding.** The design is documented; the code is just
+> beginning. Only the `core` foundation is being started (and not yet
+> compiling). See [PRD.md](PRD.md) for the full plan and
+> [docs/architecture.md](docs/architecture.md) for the crate layout.
+
+## Layout
+
+Single Cargo workspace (monorepo). Engine subsystems are internal library
+crates; the game is the binary that wires them together.
+
+Crates depend on each other in a strict acyclic direction — `core` at the
+bottom, `game` at the top, nothing depending on `game`. This dependency
+direction is the core design decision of the project; it is documented and
+enforced in [docs/architecture.md](docs/architecture.md).
+
+## Building
+
+Requires a Rust toolchain (`cargo`, `rustc`).
+
+```bash
+cargo build          # build the whole workspace
+cargo test           # run all tests
+cargo run -p game    # run the game (once the game crate exists)
+```
+
+## Documentation
+
+- [PRD.md](PRD.md) — product requirements, scope, and milestones.
+- [docs/architecture.md](docs/architecture.md) — crate layout, dependency rules,
+  and frame flow.
+- [docs/crates/](docs/crates/) — per-crate design charters.
+- [CLAUDE.md](CLAUDE.md) — guidance for working in this repo.
+
+## Scope (v1)
+
+**In:** sprite + hex-tilemap rendering with correct iso depth sorting, a minimal
+ECS, a timed game loop, basic physics (dynamics + wall collision), keyboard/mouse
+input, one interactable object, asset + hand-authored level loading, and
+save/load persistence.
+
+**Out (for now):** networking/multiplayer, a visual level editor, audio, a
+scripting layer, 3D, and any from-scratch rewrite of the layers below `wgpu`/
+`winit`.
+
+## License
+
+Not yet specified.
