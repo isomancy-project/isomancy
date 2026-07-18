@@ -1,0 +1,10 @@
+# Rust / Cargo build output
+/target
+**/target
+
+# Backtrace / debug artifacts
+*.pdb
+
+# Editor / OS cruft
+*.swp
+.DS_Store

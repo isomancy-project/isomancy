@@ -1,0 +1,34 @@
+# gitlint configuration — https://jorisroovers.com/gitlint/
+# Run:  gitlint            (lint the last commit)
+#       gitlint --commits origin/main..HEAD
+
+[general]
+# A body is not required for small, self-explanatory commits.
+ignore=body-is-missing
+# Enforce a Conventional-Commits style subject (feat:, fix:, docs:, ...).
+contrib=contrib-title-conventional-commits
+
+[title-max-length]
+line-length=72
+
+[title-min-length]
+min-length=8
+
+# Subject should not end with a period and should be a proper summary line.
+[title-trailing-punctuation]
+[title-hard-tab]
+[title-must-not-contain-word]
+words=wip,WIP
+
+[body-max-line-length]
+line-length=72
+
+[body-min-length]
+min-length=0
+
+[body-tab-not-allowed]
+
+# Never lint merge / revert / fixup / squash commits.
+[ignore-by-title]
+regex=^(Merge|Revert|fixup!|squash!)
+ignore=all
