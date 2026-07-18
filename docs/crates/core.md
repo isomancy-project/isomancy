@@ -1,4 +1,4 @@
-# Crate Charter — `core`
+# Crate Charter — `foundation` (the layer-0 *core*)
 
 **Status:** Draft · **Date:** 2026-07-18 · Part of [architecture.md](../architecture.md)
 
@@ -7,10 +7,16 @@
 > scope. It is expected to evolve as the crate is built and its consumers reveal
 > what they actually need.
 
+**Crate layout.** The layer-0 "core" is realized as a single crate,
+`foundation`, with one module per concern: `foundation::math`, `foundation::ecs`,
+`foundation::time`. (Chosen over separate `core-*` sub-crates for the ergonomic
+`foundation::math` path — a crate named `core` would clash with the standard
+library. "Core" below refers to this layer.)
+
 ## Responsibility (the one job)
 
-`core` is the **foundation layer**: the shared vocabulary every other crate
-speaks. It provides three things and nothing more:
+`foundation` is **layer 0**: the shared vocabulary every other crate speaks. It
+provides three things and nothing more:
 
 1. **ECS** — entities, components, storage, the `World`, and the notion of
    systems that operate over the world.
@@ -47,11 +53,23 @@ If a type is used by two or more other crates, it probably belongs here.
 - Systems — plain functions taking `&mut World` (or specific queries). No
   scheduler in v1.
 
-**Math**
-- `Vec2` (f32) — basic vector ops.
-- `Hex` — axial (or cube) hex coordinate + neighbor/distance helpers.
-- `hex_to_screen` / `screen_to_hex` for the iso/2.5D projection.
-- Possibly a `Transform` (position, maybe rotation/scale).
+**Math** (`foundation::math`, implemented)
+- `Vec2` / `Vec3` (f32) — **re-exported from `glam`** (decision C1); the
+  Cartesian screen/world vectors.
+- `HexVec<T>` — a hex coordinate: axial `q`, `r` (the two axes **120°** apart)
+  plus a vertical `h` (height) axis for stacking / 2.5D. Two concrete flavours:
+  - `IHex = HexVec<i32>` — discrete tiles and logic.
+  - `FHex = HexVec<f32>` — continuous positions; snap to a tile with
+    `FHex::to_ihex` (cube rounding), lift with `IHex::to_fhex`.
+- Ops on **both** flavours: `new`, `Add`/`Sub`/scalar `Mul`, `distance`
+  (Euclidean length in the 120° metric, `√(dq²+dr²−dq·dr)`), and `to_vec2` /
+  `to_vec3` projection. `IHex` adds `neighbor`/`neighbors` — the six unit steps
+  of the 120° basis: `±(1,0)`, `(0,±1)`, `±(1,1)`.
+- `hex_to_screen` / `screen_to_hex` (thin wrappers over `to_vec2`/`from_vec2`)
+  bridge hex ↔ screen. They project the **lattice only** (hex origin → Cartesian
+  origin); rotation, panning (where `(0,0)` lands) and zoom are the camera's job
+  in `renderer`, never here — keeps layer 0 free of view state.
+- Possibly a `Transform` (position, maybe rotation/scale) — not yet added.
 
 **Time**
 - `Time` / `Clock` — total elapsed, delta time.
@@ -61,9 +79,11 @@ If a type is used by two or more other crates, it probably belongs here.
 
 - **Internal:** none. `core` sits at layer 0 and must never depend on another
   workspace crate (architecture rule 1).
-- **External (v1):** aim for near-zero. Candidates, each a deliberate choice:
-  - `glam` for math — battle-tested, or hand-roll `Vec2` as a learning exercise
-    (see open questions).
+- **External (v1):** aim for near-zero. Deliberate choices:
+  - `glam` — **adopted** (C1) for `Vec2`/`Vec3`/vector ops in `foundation::math`.
+  - `num-traits` — `AsPrimitive<f32>` lets one generic impl serve both `IHex`
+    (`i32`) and `FHex` (`f32`) for `distance`/`to_vec2`/`to_vec3`, instead of
+    duplicating those per scalar type (`i32` doesn't implement `Into<f32>`).
   - `serde` (derive) on components later, once `persistence` needs it — additive,
     no behavior change.
 
@@ -80,14 +100,16 @@ If a type is used by two or more other crates, it probably belongs here.
   events/messaging — defer until a concrete need appears (per PRD Q1: build the
   *minimal* ECS, not a framework).
 - Resources/singletons in the `World` — add only if a clear need shows up.
-- 3D math.
+- Full 3D math / transforms. (The `h` height axis and `Vec3` projection output
+  are for 2.5D stacking, not general 3D.)
 
 ## Open questions (`core`-specific)
 
-- **C1 — `glam` vs. hand-rolled math?** Hand-rolling `Vec2`/hex is a fine Rust
-  learning exercise and keeps deps at zero; `glam` is standard and saves time.
-  (Leaning: hand-roll the small hex/`Vec2` surface for learning, adopt `glam`
-  if the math grows.)
+- **C1 — `glam` vs. hand-rolled math?** **Resolved: `glam`.** `Vec2`/`Vec3` and
+  vector ops come from `glam`; the hex layer (`HexVec`, projection) is hand-rolled
+  on top. Hex coords are **axial `(q, r)` + height `h`**, with the `q`/`r` axes at
+  **120°** (pointy-top). `num-traits::AsPrimitive` shares the `→ f32` conversion
+  across `IHex`/`FHex`.
 - **C2 — Component storage: `Vec<Option<T>>` vs. sparse set?** Start with the
   simpler `Vec<Option<T>>`; the API is designed so this can change later.
 - **C3 — Does `World` hold global resources/singletons**, or only entities?

@@ -21,15 +21,21 @@ utilities like a serialization stack for level/save data) are taken as given.
 The project is at the **early scaffolding** stage. Most of the engine does not
 exist yet:
 
-- Only the `core` foundation is being started, and it is split into sub-crates
-  under `crates/core/`: `math`, `time`, `ecs`.
-- `crates/core/math/src/lib.rs` contains **in-progress, non-compiling** code
-  (a `VectorHex<T>` sketch); `time` and `ecs` are essentially empty stubs.
-- `Cargo.lock` is empty and no code has been committed yet (no git history).
-- The root `Cargo.toml` declares `members = ["crates/*"]`, but the actual crates
-  live one level deeper (`crates/core/math`, etc.). Workspace membership will
-  need adjusting (e.g. `crates/core/*`) as crates are filled in — verify the
-  glob resolves the crates you expect before relying on a workspace-wide build.
+- The layer-0 "core" is realized as a single crate, **`foundation`** (at
+  `crates/foundation/`), with one module per concern: `foundation::math`,
+  `foundation::ecs`, `foundation::time`. (A crate literally named `core` would
+  clash with the standard library; "core" throughout these docs is the *layer*.)
+- `foundation::math` is **implemented and green** (`cargo test` passes): `glam`
+  `Vec2`/`Vec3` re-exported; a `HexVec<T>` coordinate — axial `q`, `r` (the two
+  axes **120°** apart) plus a height `h` — in two flavours, `IHex` (`i32`, tiles)
+  and `FHex` (`f32`, continuous); `distance`, `neighbor`s, and hex↔screen
+  projection (`to_vec2`/`to_vec3`, `hex_to_screen`/`screen_to_hex`, all
+  lattice-only — rotation/pan/zoom belong to the renderer's camera). Tests live
+  in `crates/foundation/tests/math-test.rs`.
+- `foundation::ecs` and `foundation::time` are still empty stubs.
+- The root `Cargo.toml` globs `members = ["crates/*"]` and pins shared deps
+  (`glam`, `num-traits`) in `[workspace.dependencies]`; crates opt in with
+  `glam.workspace = true`.
 
 Treat the design docs as the source of truth for *intent*, and the source tree
 as a partial, in-flight realization of it.
@@ -41,15 +47,16 @@ Standard Cargo workspace (single `cargo build` is a hard requirement — R15):
 ```bash
 cargo build                 # build the whole workspace
 cargo test                  # run all tests across the workspace
-cargo test -p core-ecs      # test a single crate (use that crate's package name)
-cargo test -p core-ecs -- name_of_test   # run a single test by name
+cargo test -p foundation    # test a single crate (use that crate's package name)
+cargo test -p foundation -- q_axis       # run tests whose name matches a filter
 cargo run -p game           # run the game binary (once the game crate exists)
 cargo clippy --all-targets  # lint
 cargo fmt                   # format
 ```
 
-Per-crate tests live in each crate's `tests/utest.rs` (integration-style) — each
-engine crate must compile and pass its own tests independently of `game` (R16).
+Per-crate tests live in that crate's `tests/` directory as integration tests
+(e.g. `crates/foundation/tests/math-test.rs`) — each engine crate must compile
+and pass its own tests independently of `game` (R16).
 
 ## Architecture — the one thing that matters
 
@@ -60,9 +67,10 @@ holds*. Full detail in [docs/architecture.md](docs/architecture.md).
 
 Layers (lower layers know nothing about higher ones):
 
-- **Layer 0 — `core`**: ECS (`World`, `Entity` with generation, components,
-  systems-as-functions), 2D/hex math, and timing helpers. Depends on **no**
-  internal crate. Shared vocabulary everything else points toward.
+- **Layer 0 — `core`** (the `foundation` crate): ECS (`World`, `Entity` with
+  generation, components, systems-as-functions), 2D/hex math, and timing helpers.
+  Depends on **no** internal crate. Shared vocabulary everything else points
+  toward.
 - **Layer 1 — subsystems**: `assets` (asset + level loading), `input`
   (winit events → input state), `physics` (dynamics + collision),
   `persistence` (save/load via serde). Each depends only on `core`.
@@ -132,7 +140,8 @@ not by accident of implementation:
   serde-based stack serves both. (PRD Q2)
 - Fixed vs. variable timestep for the update loop — affects physics determinism
   and the accumulator API. (PRD Q3 / core C4)
-- `glam` vs. hand-rolled math — leaning hand-rolled for the small hex/`Vec2`
-  surface as a learning exercise. (core C1)
+- ~~`glam` vs. hand-rolled math~~ — **resolved: `glam`** (used for `Vec2`/`Vec3`;
+  the hex layer is hand-rolled on top). Hex coords are **axial `(q, r)` + height
+  `h`** with the `q`/`r` axes at **120°** (pointy-top). (core C1 / R6)
 - Where `persistence` lives — own crate vs. module in `core`/`assets`. (PRD Q4 /
   architecture A3)
