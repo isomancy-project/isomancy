@@ -199,7 +199,11 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   custom format. Ideally the same serialization stack (e.g. `serde`) serves both
   level loading (R13) and persistence (R17). Owner: author.
 - **Q3 — Fixed vs. variable timestep** for the update loop (matters for physics
-  determinism). Owner: author.
+  determinism). **RESOLVED: both, "fix your timestep".** `foundation::time`
+  ships a variable `Clock` (real frame delta, for render/UI) and a
+  `FixedTimestep` accumulator that drains fixed-size steps for
+  physics/game-logic (determinism), with an `alpha()` for render interpolation.
+  The loop in `game` combines them; `time` stays a helper (architecture rule 5).
 - **Q4 — Exact initial crate list.** Proposed: `core`, `renderer`, `physics`,
   `input`, `assets`, `game`. Persistence may live in `core`/`assets` or its own
   `persistence` crate — decide when it's built. Confirm/trim before scaffolding.
