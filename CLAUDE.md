@@ -45,7 +45,14 @@ exist yet:
   `TimerMode` — a poll-based `once`/`repeating` countdown (`tick`/`just_finished`/
   `finished`/`fraction`/`reset`), callback-free by design (no interrupts → stays
   deterministic). Tests in `core/tests/time-test.rs`.
-  `core::ecs` is still an empty stub.
+- `core::ecs` is **implemented and green**: a minimal ECS — `Entity` (index +
+  generation, so a recycled index never aliases a stale handle), `World`
+  (`spawn`/`despawn`/`is_alive`/`len`, `insert`/`remove`/`get`/`get_mut`/
+  `contains`, and single-component `query`/`query_mut`), a blanket `Component`
+  impl for any `'static` type, and `type System = fn(&mut World)`. Storage is one
+  `Vec<Option<T>>` per type behind a type-erased map (C2). No archetypes/
+  scheduler/tuple-queries yet (deferred until a consumer needs them). Tests in
+  `core/tests/ecs-test.rs`.
 - The root `Cargo.toml` lists `members = ["core"]` (more added just-in-time) and
   pins shared deps (`glam`, `num-traits`) in `[workspace.dependencies]`; crates
   opt in with `glam.workspace = true`. Engine crates sit one dir per layer at the

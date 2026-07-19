@@ -42,18 +42,26 @@ If a type is used by two or more other crates, it probably belongs here.
 
 ## Public API surface (sketch — will evolve)
 
-**ECS**
-- `Entity` — a lightweight id with a **generation** (so a freed id can't be
-  confused with a newly reused one).
-- `World` — the container. Methods roughly:
-  - `spawn() -> Entity`, `despawn(Entity)`
-  - `insert<T: Component>(Entity, T)`, `remove<T>(Entity)`, `get<T>/get_mut<T>`
-  - `query<...>()` — iterate entities having a given set of components
-- `Component` — marker/trait a type implements to be storable.
-- Component storage — internal; start as `Vec<Option<T>>` indexed by entity id
-  (simplest), swappable for a sparse set later without changing the API.
-- Systems — plain functions taking `&mut World` (or specific queries). No
-  scheduler in v1.
+**ECS** (`core::ecs`, implemented)
+- `Entity` — a lightweight id (index + **generation**), so a freed id can't be
+  confused with a newly reused one; a stale handle reads as dead even after its
+  index is recycled. Exposes `index()` / `generation()`.
+- `World` — the container:
+  - `spawn() -> Entity`, `despawn(Entity) -> bool`, `is_alive(Entity) -> bool`,
+    `len()` / `is_empty()`.
+  - `insert<T>(Entity, T) -> Option<T>`, `remove<T>(Entity) -> Option<T>`,
+    `get<T>` / `get_mut<T>`, `contains<T>`. All no-op/`None` on a dead handle.
+  - `query<T>()` / `query_mut<T>()` — iterate `(Entity, &T)` / `(Entity, &mut T)`
+    over live entities that have a `T`. **Single-component in v1**; combine with
+    `get` for others. Tuple/multi-component queries deferred until a system needs
+    one.
+- `Component` — a marker trait, **blanket-implemented** for every `'static` type,
+  so game data types are storable without writing `impl Component`.
+- `System` — a `type System = fn(&mut World)` alias; systems are plain functions
+  (no scheduler in v1). A system needing more inputs just takes more parameters.
+- Component storage — internal: one `Vec<Option<T>>` per component type behind a
+  type-erased `HashMap<TypeId, Box<dyn AnyStorage>>` (C2), indexed by entity
+  index; swappable for a sparse set later without changing the API.
 
 **Math** (`core::math`, implemented)
 - `Vec2` / `Vec3` (f32) — **re-exported from `glam`** (decision C1); the
@@ -127,8 +135,10 @@ If a type is used by two or more other crates, it probably belongs here.
   on top. Hex coords are **axial `(q, r)` + height `h`**, with the `q`/`r` axes at
   **120°** (pointy-top). `num-traits::AsPrimitive` shares the `→ f32` conversion
   across `IHex`/`FHex`.
-- **C2 — Component storage: `Vec<Option<T>>` vs. sparse set?** Start with the
-  simpler `Vec<Option<T>>`; the API is designed so this can change later.
+- **C2 — Component storage: `Vec<Option<T>>` vs. sparse set?** **Implemented as
+  `Vec<Option<T>>`** (per-type, type-erased map). Kept behind `World`'s API, so a
+  sparse set can replace it later without touching callers. Revisit if density or
+  iteration cost demands it.
 - **C3 — Does `World` hold global resources/singletons**, or only entities?
   Defer; add if needed.
 - **C4 — Fixed vs. variable timestep?** **Resolved: both, "fix your timestep".**
