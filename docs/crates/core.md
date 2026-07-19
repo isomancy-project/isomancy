@@ -71,9 +71,24 @@ If a type is used by two or more other crates, it probably belongs here.
   in `renderer`, never here — keeps layer 0 free of view state.
 - Possibly a `Transform` (position, maybe rotation/scale) — not yet added.
 
-**Time**
-- `Time` / `Clock` — total elapsed, delta time.
-- Fixed-timestep accumulator helper (couples with PRD Q3).
+**Time** (`foundation::time`, implemented)
+- `Clock` — the **variable**-timestep source. `tick()` reads the wall clock and
+  returns the real delta since the last tick; also tracks total `elapsed`.
+  `advance(dt)` injects an exact delta for deterministic loops / tests.
+  `delta`/`elapsed` (`Duration`) plus `_secs` (`f32`) convenience getters.
+- `FixedTimestep` — the **fixed**-timestep accumulator (resolves C4). `from_hz`
+  / `new`; `accumulate(dt)` soaks up a frame's variable time (clamped at
+  `max_accumulated` to bound the "spiral of death"); `step() -> Option<Duration>`
+  drains one fixed step at a time; `alpha()` gives the leftover fraction in
+  `[0, 1)` for render interpolation.
+- Used together (`game` owns the loop): accumulate the `Clock` delta, drain
+  `step()`s into fixed physics/logic updates, render with `alpha()`.
+- `Timer` / `TimerMode` — a **poll-based** countdown (`once` / `repeating`).
+  `tick(dt)` advances (drive with the fixed `dt`); read `just_finished()` /
+  `finished()` / `fraction()` / `remaining()`; `reset()` re-arms. No callbacks
+  and no execution — deliberately *not* an interrupt, so it stays deterministic
+  and off the loop. The generic counter behind game-side timers (cooldowns,
+  spawn cadence); the game's timer *components* live in `game`, not here.
 
 ## Dependencies
 
@@ -114,5 +129,8 @@ If a type is used by two or more other crates, it probably belongs here.
   simpler `Vec<Option<T>>`; the API is designed so this can change later.
 - **C3 — Does `World` hold global resources/singletons**, or only entities?
   Defer; add if needed.
-- **C4 — Fixed vs. variable timestep** default (mirrors PRD Q3) — affects the
-  accumulator API.
+- **C4 — Fixed vs. variable timestep?** **Resolved: both, "fix your timestep".**
+  `Clock` is the variable source (render/UI move by the real frame delta);
+  `FixedTimestep` accumulates that delta and drains fixed steps for
+  physics/game-logic determinism, with `alpha()` for render interpolation. The
+  loop (in `game`) combines them; `time` stays a helper, not a loop.
