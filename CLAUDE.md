@@ -32,7 +32,14 @@ exist yet:
   projection (`to_vec2`/`to_vec3`, `hex_to_screen`/`screen_to_hex`, all
   lattice-only — rotation/pan/zoom belong to the renderer's camera). Tests live
   in `crates/foundation/tests/math-test.rs`.
-- `foundation::ecs` and `foundation::time` are still empty stubs.
+- `foundation::time` is **implemented and green**: `Clock` (wall-clock
+  variable delta + total elapsed; `advance` for deterministic stepping) and
+  `FixedTimestep` (fixed-step accumulator — `from_hz`/`accumulate`/`step`/`alpha`,
+  with a `max_accumulated` clamp against the spiral of death), plus `Timer` /
+  `TimerMode` — a poll-based `once`/`repeating` countdown (`tick`/`just_finished`/
+  `finished`/`fraction`/`reset`), callback-free by design (no interrupts → stays
+  deterministic). Tests in `crates/foundation/tests/time-test.rs`.
+  `foundation::ecs` is still an empty stub.
 - The root `Cargo.toml` globs `members = ["crates/*"]` and pins shared deps
   (`glam`, `num-traits`) in `[workspace.dependencies]`; crates opt in with
   `glam.workspace = true`.
@@ -138,8 +145,10 @@ not by accident of implementation:
 
 - Data format for levels **and** save state (RON/JSON/TOML/custom) — ideally one
   serde-based stack serves both. (PRD Q2)
-- Fixed vs. variable timestep for the update loop — affects physics determinism
-  and the accumulator API. (PRD Q3 / core C4)
+- ~~Fixed vs. variable timestep for the update loop~~ — **resolved: both
+  ("fix your timestep")**. `foundation::time` provides a variable `Clock` and a
+  `FixedTimestep` accumulator (fixed physics/logic steps + `alpha()` render
+  interpolation); `game` combines them in its loop. (PRD Q3 / core C4)
 - ~~`glam` vs. hand-rolled math~~ — **resolved: `glam`** (used for `Vec2`/`Vec3`;
   the hex layer is hand-rolled on top). Hex coords are **axial `(q, r)` + height
   `h`** with the `q`/`r` axes at **120°** (pointy-top). (core C1 / R6)
