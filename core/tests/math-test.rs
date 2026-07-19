@@ -1,6 +1,6 @@
-//! Integration tests for `foundation::math` (R16: each engine crate carries its own).
+//! Integration tests for `isomancy_core::math` (R16: each engine crate carries its own).
 
-use foundation::math::{hex_to_screen, screen_to_hex, FHex, IHex, Vec2};
+use isomancy_core::math::{hex_to_screen, screen_to_hex, FHex, IHex, Vec2};
 
 #[test]
 fn eq_and_new() {

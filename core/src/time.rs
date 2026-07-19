@@ -2,7 +2,7 @@
 //! poll-based [`Timer`].
 //!
 //! Timing helpers, no loop. Following architecture rule 5, `game` owns the
-//! `winit` loop; `foundation::time` only hands it the pieces to keep time with.
+//! `winit` loop; `isomancy_core::time` only hands it the pieces to keep time with.
 //! `Clock` and `FixedTimestep` are meant to be used together, in the "fix your
 //! timestep" pattern:
 //!
@@ -13,7 +13,7 @@
 //!   deterministic rate no matter how the frame rate wobbles.
 //!
 //! ```no_run
-//! # use foundation::time::{Clock, FixedTimestep};
+//! # use isomancy_core::time::{Clock, FixedTimestep};
 //! # use std::time::Duration;
 //! let mut clock = Clock::new();
 //! let mut fixed = FixedTimestep::from_hz(60.0);
@@ -121,7 +121,7 @@ impl Default for Clock {
 /// then drain whole [`step`](FixedTimestep::step)s until it runs dry:
 ///
 /// ```
-/// # use foundation::time::FixedTimestep;
+/// # use isomancy_core::time::FixedTimestep;
 /// # use std::time::Duration;
 /// let mut fixed = FixedTimestep::new(Duration::from_millis(10));
 /// fixed.accumulate(Duration::from_millis(30)); // exactly 3 steps' worth
@@ -204,7 +204,7 @@ impl FixedTimestep {
     /// `None`. Loop over it to run every pending update:
     ///
     /// ```
-    /// # use foundation::time::FixedTimestep;
+    /// # use isomancy_core::time::FixedTimestep;
     /// # let mut fixed = FixedTimestep::from_hz(60.0);
     /// while let Some(dt) = fixed.step() {
     ///     // physics(world, dt);
@@ -250,7 +250,7 @@ pub enum TimerMode {
 /// this just does the counting.
 ///
 /// ```
-/// # use foundation::time::{Timer, TimerMode};
+/// # use isomancy_core::time::{Timer, TimerMode};
 /// # use std::time::Duration;
 /// // A 2 s skill cooldown.
 /// let mut cooldown = Timer::once(Duration::from_secs(2));

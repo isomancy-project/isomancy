@@ -199,14 +199,17 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   custom format. Ideally the same serialization stack (e.g. `serde`) serves both
   level loading (R13) and persistence (R17). Owner: author.
 - **Q3 — Fixed vs. variable timestep** for the update loop (matters for physics
-  determinism). **RESOLVED: both, "fix your timestep".** `foundation::time`
+  determinism). **RESOLVED: both, "fix your timestep".** `core::time`
   ships a variable `Clock` (real frame delta, for render/UI) and a
   `FixedTimestep` accumulator that drains fixed-size steps for
   physics/game-logic (determinism), with an `alpha()` for render interpolation.
-  The loop in `game` combines them; `time` stays a helper (architecture rule 5).
-- **Q4 — Exact initial crate list.** Proposed: `core`, `renderer`, `physics`,
-  `input`, `assets`, `game`. Persistence may live in `core`/`assets` or its own
-  `persistence` crate — decide when it's built. Confirm/trim before scaffolding.
+  The loop in `sample` combines them; `time` stays a helper (architecture rule 5).
+- **Q4 — Exact initial crate list.** **RESOLVED (naming + umbrella).** The engine
+  is **Isomancy**: an umbrella facade crate `isomancy` (the workspace root)
+  re-exports the layered crates `isomancy-core` (`core/`), the `subsys/*`
+  subsystems (`isomancy-{assets,input,physics,persistence}`), and
+  `isomancy-renderer` (`render/`); the demo binary is `sample`. Persistence is
+  its own `subsys/persistence` crate. Built just-in-time in dependency order.
   Owner: author.
 
 ## 10. Milestones (suggested phasing)

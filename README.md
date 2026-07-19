@@ -1,6 +1,6 @@
-# Engine — a 2D Isometric Game Engine in Rust
+# Isomancy — a 2D Isometric Game Engine in Rust
 
-A small 2D isometric game engine written in Rust on top of
+**Isomancy** is a small 2D isometric game engine written in Rust on top of
 [`wgpu`](https://github.com/gfx-rs/wgpu) (GPU) and
 [`winit`](https://github.com/rust-windowing/winit) (windowing), together with a
 first game built on it: a simple, walkable hex-grid isometric scene.
@@ -17,18 +17,22 @@ It is intentionally *not* meant to be all-powerful — the priority is making on
 simple isometric game work well first.
 
 > **Status: early scaffolding.** The design is documented; the code is just
-> beginning. Only the `core` foundation is being started (and not yet
-> compiling). See [PRD.md](PRD.md) for the full plan and
+> beginning. The layer-0 `isomancy-core` crate is compiling and green — its
+> `math` (hex/2D) and `time` (clock, fixed timestep, timers) modules are
+> implemented; `ecs` is next. See [PRD.md](PRD.md) for the full plan and
 > [docs/architecture.md](docs/architecture.md) for the crate layout.
 
 ## Layout
 
 Single Cargo workspace (monorepo). Engine subsystems are internal library
-crates; the game is the binary that wires them together.
+crates, one dir per layer at the repo root (`core/`, `subsys/*`, `render/`);
+`sample/` is the binary that wires them together. An umbrella facade crate,
+`isomancy` (the workspace root itself), re-exports each layer so consumers write
+`isomancy::core::…`.
 
 Crates depend on each other in a strict acyclic direction — `core` at the
-bottom, `game` at the top, nothing depending on `game`. This dependency
-direction is the core design decision of the project; it is documented and
+bottom, `sample` at the top, nothing depending on `sample`. This dependency
+direction is the central design decision of the project; it is documented and
 enforced in [docs/architecture.md](docs/architecture.md).
 
 ## Building
@@ -36,9 +40,9 @@ enforced in [docs/architecture.md](docs/architecture.md).
 Requires a Rust toolchain (`cargo`, `rustc`).
 
 ```bash
-cargo build          # build the whole workspace
-cargo test           # run all tests
-cargo run -p game    # run the game (once the game crate exists)
+cargo build            # build the whole workspace
+cargo test             # run all tests
+cargo run -p sample    # run the demo game (once the sample crate exists)
 ```
 
 ## Documentation

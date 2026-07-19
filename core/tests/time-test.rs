@@ -1,8 +1,8 @@
-//! Integration tests for `foundation::time` (R16: each engine crate carries its own).
+//! Integration tests for `isomancy_core::time` (R16: each engine crate carries its own).
 
 use std::time::Duration;
 
-use foundation::time::{Clock, FixedTimestep, Timer, TimerMode};
+use isomancy_core::time::{Clock, FixedTimestep, Timer, TimerMode};
 
 #[test]
 fn clock_starts_at_zero() {

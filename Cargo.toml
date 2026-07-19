@@ -1,8 +1,23 @@
+[package]
+name = "isomancy"
+version = "0.1.0"
+edition = "2021"
+description = "A 2D isometric, hex-grid game engine on wgpu + winit — umbrella facade."
+
+# The umbrella facade re-exports each engine layer as `isomancy::<layer>`.
+# Engine crates depend on one another directly (never through this facade).
+[dependencies]
+isomancy-core = { path = "core" }
+
 [workspace]
 resolver = "2"
-members = [
-    "crates/*",
-]
+# Engine crates live at the repo root, one dir per layer, added just-in-time.
+# The root package above (the `isomancy` facade) is itself a workspace member.
+#   core/     layer 0 — isomancy-core        (re-exported as `isomancy::core`)
+#   subsys/*  layer 1 — isomancy-{assets,input,physics,persistence}
+#   render/   layer 2 — isomancy-renderer
+#   sample/   layer 3 — the demo game (depends on `isomancy`; nothing depends on it)
+members = ["core"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).

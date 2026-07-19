@@ -1,7 +1,8 @@
 [package]
-name = "foundation"
+name = "isomancy-core"
 version = "0.1.0"
 edition = "2021"
+description = "Isomancy engine, layer 0: ECS, hex/2D math, and timing."
 
 [dependencies]
 glam.workspace = true

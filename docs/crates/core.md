@@ -1,4 +1,4 @@
-# Crate Charter — `foundation` (the layer-0 *core*)
+# Crate Charter — `isomancy-core` (the layer-0 *core*)
 
 **Status:** Draft · **Date:** 2026-07-18 · Part of [architecture.md](../architecture.md)
 
@@ -7,16 +7,18 @@
 > scope. It is expected to evolve as the crate is built and its consumers reveal
 > what they actually need.
 
-**Crate layout.** The layer-0 "core" is realized as a single crate,
-`foundation`, with one module per concern: `foundation::math`, `foundation::ecs`,
-`foundation::time`. (Chosen over separate `core-*` sub-crates for the ergonomic
-`foundation::math` path — a crate named `core` would clash with the standard
-library. "Core" below refers to this layer.)
+**Crate layout.** The layer-0 "core" is a single crate, `isomancy-core` (dir
+`core/`), with one module per concern: `math`, `ecs`, `time`. The `isomancy`
+facade re-exports it, so consumers reach it as `isomancy::core::math`, etc. — a
+top-level crate literally named `core` would clash with the standard library,
+but as a re-exported *path segment* under the facade the ergonomic `core` name
+is free. (Inside the crate's own integration tests it is named `isomancy_core`.)
+"Core" below refers to this layer.
 
 ## Responsibility (the one job)
 
-`foundation` is **layer 0**: the shared vocabulary every other crate speaks. It
-provides three things and nothing more:
+`isomancy-core` is **layer 0**: the shared vocabulary every other crate speaks.
+It provides three things and nothing more:
 
 1. **ECS** — entities, components, storage, the `World`, and the notion of
    systems that operate over the world.
@@ -29,14 +31,14 @@ If a type is used by two or more other crates, it probably belongs here.
 
 ## Explicitly NOT `core`'s job
 
-- **No rendering** — no `wgpu`, no window, no draw calls. (→ `renderer`)
-- **No windowing or input** — no `winit`. (→ `input` / `game`)
+- **No rendering** — no `wgpu`, no window, no draw calls. (→ `render`)
+- **No windowing or input** — no `winit`. (→ `input` / `sample`)
 - **No file or asset IO.** (→ `assets` / `persistence`)
 - **No game rules** — no `Essence`, tiles, health, missions, or any specific
   game's components. `core` defines the *machinery* for components, not the
-  game's components. Those live in `game`.
+  game's components. Those live in `sample`.
 - **No owning the game loop** — `core` provides timing *helpers*; the loop lives
-  in `game` (see architecture rule 5).
+  in `sample` (see architecture rule 5).
 
 ## Public API surface (sketch — will evolve)
 
@@ -53,7 +55,7 @@ If a type is used by two or more other crates, it probably belongs here.
 - Systems — plain functions taking `&mut World` (or specific queries). No
   scheduler in v1.
 
-**Math** (`foundation::math`, implemented)
+**Math** (`core::math`, implemented)
 - `Vec2` / `Vec3` (f32) — **re-exported from `glam`** (decision C1); the
   Cartesian screen/world vectors.
 - `HexVec<T>` — a hex coordinate: axial `q`, `r` (the two axes **120°** apart)
@@ -68,10 +70,10 @@ If a type is used by two or more other crates, it probably belongs here.
 - `hex_to_screen` / `screen_to_hex` (thin wrappers over `to_vec2`/`from_vec2`)
   bridge hex ↔ screen. They project the **lattice only** (hex origin → Cartesian
   origin); rotation, panning (where `(0,0)` lands) and zoom are the camera's job
-  in `renderer`, never here — keeps layer 0 free of view state.
+  in `render`, never here — keeps layer 0 free of view state.
 - Possibly a `Transform` (position, maybe rotation/scale) — not yet added.
 
-**Time** (`foundation::time`, implemented)
+**Time** (`core::time`, implemented)
 - `Clock` — the **variable**-timestep source. `tick()` reads the wall clock and
   returns the real delta since the last tick; also tracks total `elapsed`.
   `advance(dt)` injects an exact delta for deterministic loops / tests.
@@ -81,21 +83,21 @@ If a type is used by two or more other crates, it probably belongs here.
   `max_accumulated` to bound the "spiral of death"); `step() -> Option<Duration>`
   drains one fixed step at a time; `alpha()` gives the leftover fraction in
   `[0, 1)` for render interpolation.
-- Used together (`game` owns the loop): accumulate the `Clock` delta, drain
+- Used together (`sample` owns the loop): accumulate the `Clock` delta, drain
   `step()`s into fixed physics/logic updates, render with `alpha()`.
 - `Timer` / `TimerMode` — a **poll-based** countdown (`once` / `repeating`).
   `tick(dt)` advances (drive with the fixed `dt`); read `just_finished()` /
   `finished()` / `fraction()` / `remaining()`; `reset()` re-arms. No callbacks
   and no execution — deliberately *not* an interrupt, so it stays deterministic
   and off the loop. The generic counter behind game-side timers (cooldowns,
-  spawn cadence); the game's timer *components* live in `game`, not here.
+  spawn cadence); the game's timer *components* live in `sample`, not here.
 
 ## Dependencies
 
 - **Internal:** none. `core` sits at layer 0 and must never depend on another
   workspace crate (architecture rule 1).
 - **External (v1):** aim for near-zero. Deliberate choices:
-  - `glam` — **adopted** (C1) for `Vec2`/`Vec3`/vector ops in `foundation::math`.
+  - `glam` — **adopted** (C1) for `Vec2`/`Vec3`/vector ops in `core::math`.
   - `num-traits` — `AsPrimitive<f32>` lets one generic impl serve both `IHex`
     (`i32`) and `FHex` (`f32`) for `distance`/`to_vec2`/`to_vec3`, instead of
     duplicating those per scalar type (`i32` doesn't implement `Into<f32>`).
@@ -133,4 +135,4 @@ If a type is used by two or more other crates, it probably belongs here.
   `Clock` is the variable source (render/UI move by the real frame delta);
   `FixedTimestep` accumulates that delta and drains fixed steps for
   physics/game-logic determinism, with `alpha()` for render interpolation. The
-  loop (in `game`) combines them; `time` stays a helper, not a loop.
+  loop (in `sample`) combines them; `time` stays a helper, not a loop.
