@@ -169,7 +169,10 @@ impl FixedTimestep {
     /// # Panics
     /// If `hz` is not finite and positive.
     pub fn from_hz(hz: f64) -> Self {
-        assert!(hz.is_finite() && hz > 0.0, "update rate must be finite and positive");
+        assert!(
+            hz.is_finite() && hz > 0.0,
+            "update rate must be finite and positive"
+        );
         Self::new(Duration::from_secs_f64(1.0 / hz))
     }
 

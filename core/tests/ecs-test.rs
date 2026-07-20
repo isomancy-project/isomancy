@@ -72,7 +72,11 @@ fn remove_takes_the_component_out() {
 
     assert_eq!(world.remove::<Health>(e), Some(Health(7)));
     assert!(!world.contains::<Health>(e));
-    assert_eq!(world.remove::<Health>(e), None, "second remove finds nothing");
+    assert_eq!(
+        world.remove::<Health>(e),
+        None,
+        "second remove finds nothing"
+    );
 }
 
 #[test]
@@ -85,7 +89,11 @@ fn despawn_frees_the_entity_and_its_components() {
     assert!(world.despawn(e));
     assert!(!world.is_alive(e));
     assert!(world.is_empty());
-    assert_eq!(world.get::<Position>(e), None, "components go with the entity");
+    assert_eq!(
+        world.get::<Position>(e),
+        None,
+        "components go with the entity"
+    );
     assert!(!world.despawn(e), "despawning twice is a no-op");
 }
 
@@ -115,7 +123,11 @@ fn operations_on_a_dead_handle_are_inert() {
     let e = world.spawn();
     world.despawn(e);
 
-    assert_eq!(world.insert(e, Health(1)), None, "insert on dead is a no-op");
+    assert_eq!(
+        world.insert(e, Health(1)),
+        None,
+        "insert on dead is a no-op"
+    );
     assert!(!world.contains::<Health>(e));
     assert_eq!(world.get_mut::<Health>(e), None);
     assert_eq!(world.remove::<Health>(e), None);

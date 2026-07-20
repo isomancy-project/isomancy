@@ -19,8 +19,16 @@ fn advance_accumulates_elapsed_and_tracks_last_delta() {
     assert_eq!(clock.elapsed(), Duration::from_millis(16));
 
     clock.advance(Duration::from_millis(20));
-    assert_eq!(clock.delta(), Duration::from_millis(20), "delta is only the last frame");
-    assert_eq!(clock.elapsed(), Duration::from_millis(36), "elapsed is the running total");
+    assert_eq!(
+        clock.delta(),
+        Duration::from_millis(20),
+        "delta is only the last frame"
+    );
+    assert_eq!(
+        clock.elapsed(),
+        Duration::from_millis(36),
+        "elapsed is the running total"
+    );
 }
 
 #[test]
@@ -59,7 +67,11 @@ fn drains_whole_steps_and_keeps_the_remainder() {
     }
     assert_eq!(steps, 2);
     // 5 ms of a 10 ms step is left over → alpha ~0.5.
-    assert!((fixed.alpha() - 0.5).abs() < 1e-5, "alpha was {}", fixed.alpha());
+    assert!(
+        (fixed.alpha() - 0.5).abs() < 1e-5,
+        "alpha was {}",
+        fixed.alpha()
+    );
 }
 
 #[test]
@@ -76,8 +88,8 @@ fn no_step_until_a_full_step_accumulates() {
 
 #[test]
 fn accumulate_clamps_the_backlog_against_the_spiral_of_death() {
-    let mut fixed =
-        FixedTimestep::new(Duration::from_millis(10)).with_max_accumulated(Duration::from_millis(50));
+    let mut fixed = FixedTimestep::new(Duration::from_millis(10))
+        .with_max_accumulated(Duration::from_millis(50));
     // A giant hitch: 10 seconds in one frame.
     fixed.accumulate(Duration::from_secs(10));
     let mut steps = 0;
@@ -92,8 +104,8 @@ fn accumulate_clamps_the_backlog_against_the_spiral_of_death() {
 fn max_accumulated_is_never_below_one_step() {
     // Asking for a clamp smaller than a step would strand time and stall; it's
     // raised to one step so an update can always run.
-    let fixed =
-        FixedTimestep::new(Duration::from_millis(10)).with_max_accumulated(Duration::from_millis(1));
+    let fixed = FixedTimestep::new(Duration::from_millis(10))
+        .with_max_accumulated(Duration::from_millis(1));
     assert_eq!(fixed.max_accumulated(), Duration::from_millis(10));
 }
 
@@ -133,7 +145,11 @@ fn once_timer_fires_exactly_once_then_stays_finished() {
     assert!(t.finished(), "Once stays finished");
     assert!(!t.just_finished(), "but the edge fires only once");
     assert_eq!(t.times_finished_this_tick(), 0);
-    assert_eq!(t.elapsed(), Duration::from_secs(2), "elapsed clamps at duration");
+    assert_eq!(
+        t.elapsed(),
+        Duration::from_secs(2),
+        "elapsed clamps at duration"
+    );
 }
 
 #[test]
@@ -151,7 +167,11 @@ fn repeating_timer_wraps_the_remainder() {
     assert!(t.just_finished());
     assert!(t.finished(), "repeating is 'finished' on the wrapping tick");
     assert_eq!(t.times_finished_this_tick(), 2);
-    assert_eq!(t.elapsed(), Duration::from_millis(50), "overshoot carries over");
+    assert_eq!(
+        t.elapsed(),
+        Duration::from_millis(50),
+        "overshoot carries over"
+    );
 
     // A tick that doesn't complete a cycle clears the edge.
     t.tick(Duration::from_millis(10));

@@ -15,9 +15,9 @@
 //! lands, the isometric tilt, zoom) is the camera's job in `renderer`; core math
 //! stays free of view state. See [`HexVec::to_vec2`].
 
-use std::ops::{Add, Mul, Sub};
 pub use glam::{Vec2, Vec3};
 use num_traits::AsPrimitive;
+use std::ops::{Add, Mul, Sub};
 
 const SQRT_3: f32 = 1.732_050_8_f32;
 const FRAC_1_SQRT_3: f32 = 0.577_350_26_f32;
@@ -30,12 +30,12 @@ const FRAC_2_SQRT_3: f32 = 1.154_700_5_f32;
 /// six coordinates exactly one lattice step away. Indexed by [`IHex::neighbor`];
 /// the order is fixed so callers can rely on it (e.g. for rotation).
 const DIRECTIONS: [IHex; 6] = [
-    IHex {q:  1, r:  0, h: 0},
-    IHex {q:  1, r:  1, h: 0},
-    IHex {q:  0, r:  1, h: 0},
-    IHex {q: -1, r:  0, h: 0},
-    IHex {q: -1, r: -1, h: 0},
-    IHex {q:  0, r: -1, h: 0},
+    IHex { q: 1, r: 0, h: 0 },
+    IHex { q: 1, r: 1, h: 0 },
+    IHex { q: 0, r: 1, h: 0 },
+    IHex { q: -1, r: 0, h: 0 },
+    IHex { q: -1, r: -1, h: 0 },
+    IHex { q: 0, r: -1, h: 0 },
 ];
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -50,7 +50,7 @@ pub type FHex = HexVec<f32>;
 impl<T> HexVec<T> {
     /// Creates a hex coordinate: axial `q` / `r` (120° apart) plus height `h`.
     pub const fn new(q: T, r: T, h: T) -> Self {
-        Self {q, r, h}
+        Self { q, r, h }
     }
 }
 
@@ -78,10 +78,7 @@ impl<T: Copy + Sub<Output = T> + AsPrimitive<f32>> HexVec<T> {
     pub fn to_vec2(self, scale: Vec2) -> Vec2 {
         let q: f32 = self.q.as_();
         let r: f32 = self.r.as_();
-        Vec2::new(
-            scale.x * (q - 0.5 * r),
-            scale.y * SQRT_3 * 0.5 * r,
-        )
+        Vec2::new(scale.x * (q - 0.5 * r), scale.y * SQRT_3 * 0.5 * r)
     }
     /// Like [`HexVec::to_vec2`], with the height axis `h` mapped to `z`.
     pub fn to_vec3(self, scale: Vec3) -> Vec3 {

@@ -39,7 +39,11 @@ fn neighbors_match_indexed_directions() {
     let ns = h.neighbors();
     assert_eq!(ns.len(), 6);
     for (i, n) in ns.iter().enumerate() {
-        assert_eq!(h.neighbor(i), *n, "neighbor({i}) must match neighbors()[{i}]");
+        assert_eq!(
+            h.neighbor(i),
+            *n,
+            "neighbor({i}) must match neighbors()[{i}]"
+        );
         assert_ne!(*n, h, "a neighbor is never the hex itself");
     }
     // All six are distinct.
@@ -56,7 +60,10 @@ fn all_neighbors_are_one_unit_away() {
     let o = IHex::new(0, 0, 0);
     for i in 0..6 {
         let d = o.neighbor(i).distance(o);
-        assert!((d - 1.0).abs() < 1e-5, "neighbor {i} is {d} away, expected 1");
+        assert!(
+            (d - 1.0).abs() < 1e-5,
+            "neighbor {i} is {d} away, expected 1"
+        );
     }
 }
 
