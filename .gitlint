@@ -7,6 +7,7 @@
 ignore=body-is-missing
 # Enforce a Conventional-Commits style subject (feat:, fix:, docs:, ...).
 contrib=contrib-title-conventional-commits
+regex-style-search=true
 
 [title-max-length]
 line-length=72
