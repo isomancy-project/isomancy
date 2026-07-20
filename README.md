@@ -51,7 +51,9 @@ cargo run -p sample    # run the demo game (once the sample crate exists)
 - [docs/architecture.md](docs/architecture.md) — crate layout, dependency rules,
   and frame flow.
 - [docs/crates/](docs/crates/) — per-crate design charters.
-- [CLAUDE.md](CLAUDE.md) — guidance for working in this repo.
+- [AGENTS.md](AGENTS.md) — guide for contributors and coding agents (state,
+  build/test, architecture, conventions); imported by `CLAUDE.md` for Claude Code.
+- [CONVENTIONS.md](CONVENTIONS.md) — coding & documentation conventions.
 
 ## Scope (v1)
 

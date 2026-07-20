@@ -1,6 +1,10 @@
-# CLAUDE.md
+# AGENTS.md — guide for coding agents (and humans)
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Single source of truth for anyone — human or AI coding agent — working in this
+repo: what it is, its current state, how to build and test, the architecture
+rules, and the coding conventions. Tool-agnostic on purpose; Claude Code loads
+it through an `@AGENTS.md` import in `CLAUDE.md`. Keep shared guidance here;
+put only tool-specific notes in that tool's own file.
 
 ## What this is
 
@@ -82,6 +86,24 @@ directory.
 Per-crate tests live in that crate's `tests/` directory as integration tests
 (e.g. `core/tests/math-test.rs`) — each engine crate must compile and pass its
 own tests independently of `sample` (R16).
+
+## Coding standards
+
+Full rules in [CONVENTIONS.md](CONVENTIONS.md) — **follow them for all code and
+docs in this repo.** The hard limits (extract or split rather than exceed):
+
+- **≤ 100 chars per line** (rustfmt `max_width` + `.editorconfig`); run
+  `cargo fmt` before committing.
+- **≤ 3 levels of nesting** in a function — flatten with early returns, `?`,
+  guard clauses, iterator chains, or an extracted private helper.
+- **≤ ~100 lines per function/method**, **≤ ~1000 lines per file** — split into
+  focused helpers/modules (soft limits, use judgement).
+- **Descriptive, intention-revealing names**; standard Rust casing; booleans as
+  predicates (`is_`/`has_`/`should_`).
+- Public items carry doc comments; library code prefers `Option`/`Result` over
+  panics (document any panic under `# Panics`).
+- **Zero warnings**: `cargo clippy --all-targets` and `cargo build` clean before
+  a commit. Prose wraps at ~80 cols; commits follow `.gitlint`.
 
 ## Architecture — the one thing that matters
 
