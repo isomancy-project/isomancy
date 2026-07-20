@@ -88,6 +88,16 @@
             "options": { "cwd": "${fileDirname}" },
             "group": "test",
             "problemMatcher": "$rustc"
+        },
+        {
+            "label": "format (current file)",
+            "command": "rustfmt ${file}",
+            "group": "test"
+        },
+        {
+            "label": "format (project)",
+            "command": "cargo fmt",
+            "group": "test"
         }
     ]
 }

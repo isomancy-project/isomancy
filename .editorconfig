@@ -1,0 +1,35 @@
+# EditorConfig — https://editorconfig.org
+# Top-most file; stop searching parent directories.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Rust — matches rustfmt defaults (4 spaces, 100-col guide).
+[*.rs]
+max_line_length = 100
+
+# Cargo manifests and other TOML.
+[*.toml]
+indent_size = 4
+
+# JSON / VS Code config (tasks.json etc.).
+[*.{json,jsonc}]
+indent_size = 4
+
+# Markdown — keep trailing whitespace (two trailing spaces = hard line break).
+[*.md]
+trim_trailing_whitespace = false
+
+# YAML, if any is added later.
+[*.{yml,yaml}]
+indent_size = 2
+
+# Makefiles require real tabs.
+[Makefile]
+indent_style = tab
