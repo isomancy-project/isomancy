@@ -40,8 +40,11 @@ exist yet:
   axes **120°** apart) plus a height `h` — in two flavours, `IHex` (`i32`, tiles)
   and `FHex` (`f32`, continuous); `distance`, `neighbor`s, and hex↔screen
   projection (`to_vec2`/`to_vec3`, `hex_to_screen`/`screen_to_hex`, all
-  lattice-only — rotation/pan/zoom belong to the renderer's camera). Tests live
-  in `core/tests/math-test.rs`.
+  lattice-only — rotation/pan/zoom belong to the renderer's camera). Plus
+  **metric-tensor `dot`/`cross`** (`Dot`/`Cross` traits on `HexVec`) that respect
+  the non-orthonormal 120° basis: `dot → f32` (uᵀ·G·v), `cross → FHex`
+  (right-handed), with the √det(G)·G⁻¹ transform const-folded at compile time via
+  the `GramMatrix` trait. Tests live in `core/tests/math-test.rs`.
 - `core::time` is **implemented and green**: `Clock` (wall-clock
   variable delta + total elapsed; `advance` for deterministic stepping) and
   `FixedTimestep` (fixed-step accumulator — `from_hz`/`accumulate`/`step`/`alpha`,
