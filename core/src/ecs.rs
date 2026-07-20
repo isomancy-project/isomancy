@@ -172,11 +172,20 @@ impl World {
         if let Some(index) = self.free.pop() {
             let slot = &mut self.slots[index as usize];
             slot.alive = true;
-            Entity { index, generation: slot.generation }
+            Entity {
+                index,
+                generation: slot.generation,
+            }
         } else {
             let index = self.slots.len() as u32;
-            self.slots.push(Slot { generation: 0, alive: true });
-            Entity { index, generation: 0 }
+            self.slots.push(Slot {
+                generation: 0,
+                alive: true,
+            });
+            Entity {
+                index,
+                generation: 0,
+            }
         }
     }
 
@@ -225,7 +234,8 @@ impl World {
         if !self.is_alive(entity) {
             return None;
         }
-        self.storage_mut::<T>().set(entity.index as usize, component)
+        self.storage_mut::<T>()
+            .set(entity.index as usize, component)
     }
 
     /// Removes and returns `entity`'s `T` component, if it had one (and is alive).
@@ -264,14 +274,12 @@ impl World {
     /// needs one.
     pub fn query<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> {
         let slots = &self.slots;
-        self.storage_ref::<T>().into_iter().flat_map(move |storage| {
-            storage.data.iter().enumerate().filter_map(move |(index, slot)| {
-                slot.as_ref().map(|component| {
-                    let entity = Entity { index: index as u32, generation: slots[index].generation };
-                    (entity, component)
-                })
+        self.storage_ref::<T>()
+            .into_iter()
+            .flat_map(move |storage| {
+                let entries = storage.data.iter().enumerate();
+                entries.filter_map(move |(index, slot)| entry_ref(slots, index, slot))
             })
-        })
     }
 
     /// Like [`query`](World::query), yielding `(Entity, &mut T)` for in-place
@@ -283,12 +291,8 @@ impl World {
             .get_mut(&TypeId::of::<T>())
             .and_then(|s| s.as_any_mut().downcast_mut::<Storage<T>>());
         storage.into_iter().flat_map(move |storage| {
-            storage.data.iter_mut().enumerate().filter_map(move |(index, slot)| {
-                slot.as_mut().map(|component| {
-                    let entity = Entity { index: index as u32, generation: slots[index].generation };
-                    (entity, component)
-                })
-            })
+            let entries = storage.data.iter_mut().enumerate();
+            entries.filter_map(move |(index, slot)| entry_mut(slots, index, slot))
         })
     }
 
@@ -317,4 +321,30 @@ impl World {
             .as_any_mut()
             .downcast_mut::<Storage<T>>()
     }
+}
+
+/// Pairs a present component at `index` with its [`Entity`] handle, or `None`
+/// when the slot is empty. The query iterators' per-slot step (kept out of the
+/// chains so the closures stay shallow).
+fn entry_ref<'a, T>(slots: &[Slot], index: usize, slot: &'a Option<T>) -> Option<(Entity, &'a T)> {
+    let component = slot.as_ref()?;
+    let entity = Entity {
+        index: index as u32,
+        generation: slots[index].generation,
+    };
+    Some((entity, component))
+}
+
+/// [`entry_ref`] for `&mut` access — the [`World::query_mut`] per-slot step.
+fn entry_mut<'a, T>(
+    slots: &[Slot],
+    index: usize,
+    slot: &'a mut Option<T>,
+) -> Option<(Entity, &'a mut T)> {
+    let component = slot.as_mut()?;
+    let entity = Entity {
+        index: index as u32,
+        generation: slots[index].generation,
+    };
+    Some((entity, component))
 }
