@@ -31,7 +31,7 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │  ├─ physics/                 isomancy-physics: dynamics + collision
 │  └─ persistence/             isomancy-persistence: save/load (serialize world state)
 ├─ render/                   layer 2 — isomancy-renderer: wgpu, hex tilemap, sprites  [J-I-T]
-└─ sample/                   layer 3 — the demo game (binary, composition root)        [J-I-T]
+└─ sample/                   layer 3 — the demo game (binary, composition root)       [J-I-T]
 ```
 
 ## Dependency map
@@ -44,8 +44,8 @@ depend on one another **directly** (never through the facade — that would cycl
 
 ```mermaid
 graph TD
-    sample[sample &#40;binary&#41;]
-    isomancy[isomancy &#40;facade&#41;]
+    sample[sample #40;binary#41;]
+    isomancy[isomancy #40;facade#41;]
     renderer[render]
     physics[physics]
     input[input]
