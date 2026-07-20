@@ -19,9 +19,9 @@ use std::ops::{Add, Mul, Sub};
 pub use glam::{Vec2, Vec3};
 use num_traits::AsPrimitive;
 
-const SQRT_3: f32 = 1.732050807568877293527446341505872367_f32;
-const FRAC_1_SQRT_3: f32 = 0.57735025882720947265625_f32;
-const FRAC_2_SQRT_3: f32 = 1.1547005176544189453125_f32;
+const SQRT_3: f32 = 1.732_050_8_f32;
+const FRAC_1_SQRT_3: f32 = 0.577_350_26_f32;
+const FRAC_2_SQRT_3: f32 = 1.154_700_5_f32;
 
 /// The six unit steps to a hex's neighbors, in counter-clockwise order
 /// starting from "east" (`+q`).
