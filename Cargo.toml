@@ -24,3 +24,9 @@ members = ["core"]
 [workspace.dependencies]
 glam = "0.33.2"
 num-traits = "0.2.19"
+
+# House coding rules, machine-checked at `warn` (see CONVENTIONS.md). Crates opt
+# in with `[lints] workspace = true`. Thresholds live in clippy.toml.
+[workspace.lints.clippy]
+too_many_lines = "warn"    # entity length: ~100 lines per function/method
+excessive_nesting = "warn" # nesting depth: extract rather than indent deeper

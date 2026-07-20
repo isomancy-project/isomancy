@@ -1,0 +1,9 @@
+# clippy — https://doc.rust-lang.org/clippy/configuration.html
+# Thresholds for the house rules enabled in [workspace.lints.clippy] (Cargo.toml).
+
+# Entity length: warn past ~100 lines per function/method.
+too-many-lines-threshold = 100
+
+# Nesting depth: warn when a block nests deeper than 3 levels (house rule is
+# "max 3 — extract a helper instead of indenting further").
+excessive-nesting-threshold = 4

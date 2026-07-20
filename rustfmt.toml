@@ -1,0 +1,4 @@
+# rustfmt — https://rust-lang.github.io/rustfmt
+# Pin the line width to the repo's 100-char rule (also rustfmt's default), so the
+# limit is explicit and survives any change to upstream defaults.
+max_width = 100
