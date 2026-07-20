@@ -35,6 +35,22 @@
             "problemMatcher": "$rustc"
         },
         {
+            "label": "clippy fix inplace (workspace)",
+            "command": "cargo",
+            "args": [
+                "clippy",
+                "--workspace",
+                "--no-deps",
+                "--all-targets",
+                "--fix",
+                "--allow-dirty",
+                "-q"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": "build",
+            "problemMatcher": "$rustc"
+        },
+        {
             "label": "clippy (current crate)",
             "command": "cargo clippy --all-targets",
             "options": { "cwd": "${fileDirname}" },
