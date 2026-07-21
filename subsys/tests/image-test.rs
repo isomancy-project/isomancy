@@ -1,4 +1,4 @@
-//! Integration tests for `isomancy-assets` image loading.
+//! Integration tests for the `assets` subsystem's image loading.
 //!
 //! PNG fixtures are built with the `image` crate (a dev-dependency) and written
 //! to the OS temp dir, then read back through [`Image::load`] to exercise the

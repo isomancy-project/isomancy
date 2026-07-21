@@ -18,18 +18,22 @@ wires them together (the "composition root").
 The engine is named **Isomancy**. A single umbrella facade crate, `isomancy`
 (the workspace root itself), re-exports each layer so consumers write
 `isomancy::core::…`. Engine crates live one dir per layer at the repo root and
-are added **just-in-time** — only `core/` exists today.
+are added **just-in-time** — `core/` and `subsys/` exist today. The import path
+deliberately **mirrors the source tree**: `isomancy::subsys::assets` is the
+module at `subsys/src/assets/`, so a symbol's namespace tells you where its file
+lives (and vice versa).
 
 ```
 isomancy/                    (Cargo workspace root = the `isomancy` facade crate)
 ├─ Cargo.toml                [workspace] + [package] isomancy
 ├─ src/lib.rs                facade: `pub use isomancy_core as core;` (+ render/subsys as built)
 ├─ core/                     layer 0 — isomancy-core: ECS, math, time
-├─ subsys/                   layer 1 — one crate per subsystem:      [built just-in-time]
-│  ├─ assets/                  isomancy-assets: asset + level-data loading
-│  ├─ input/                   isomancy-input: winit events → input state
-│  ├─ physics/                 isomancy-physics: dynamics + collision
-│  └─ persistence/             isomancy-persistence: save/load (serialize world state)
+├─ subsys/                   layer 1 — isomancy-subsys: one module per subsystem  [J-I-T]
+│  └─ src/
+│     ├─ assets/               asset + level-data loading   (isomancy::subsys::assets)
+│     ├─ input/                winit events → input state   (…::subsys::input)
+│     ├─ physics/              dynamics + collision         (…::subsys::physics)
+│     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
 ├─ render/                   layer 2 — isomancy-renderer: wgpu, hex tilemap, sprites  [J-I-T]
 └─ sample/                   layer 3 — the demo game (binary, composition root)       [J-I-T]
 ```
@@ -47,27 +51,24 @@ graph TD
     sample[sample #40;binary#41;]
     isomancy[isomancy #40;facade#41;]
     renderer[render]
-    physics[physics]
-    input[input]
-    assets[assets]
-    persistence[persistence]
+    subsys[subsys #40;assets, input, physics, persistence#41;]
     core[core]
 
     sample --> isomancy
     isomancy --> renderer
-    isomancy --> physics
-    isomancy --> input
-    isomancy --> assets
-    isomancy --> persistence
+    isomancy --> subsys
     isomancy --> core
 
     renderer --> core
-    renderer --> assets
-    physics --> core
-    input --> core
-    assets --> core
-    persistence --> core
+    renderer --> subsys
+    subsys --> core
 ```
+
+The subsystems (`assets`, `input`, `physics`, `persistence`) are **modules of
+the single `isomancy-subsys` crate**, so at the crate-dependency level they are
+one node. Within it they still must not depend sideways on one another (rule 4
+below) — but since they now share a crate, the compiler no longer enforces that;
+it is a review-time rule.
 
 ### Layered view
 
@@ -77,11 +78,8 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 | Layer | Dir | Crate | May depend on (internal) | Key external deps |
 |------|-----|-------|--------------------------|-------------------|
 | 0 — Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `glam`, `num-traits` (`serde` for component derives later) |
-| 1 — Subsystems | `subsys/assets/` | `isomancy-assets` | `core` | image/format loaders, `serde` |
-| 1 — Subsystems | `subsys/input/` | `isomancy-input` | `core` | `winit` |
-| 1 — Subsystems | `subsys/physics/` | `isomancy-physics` | `core` | none |
-| 1 — Subsystems | `subsys/persistence/` | `isomancy-persistence` | `core` | `serde` + a format crate |
-| 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `assets` | `wgpu`, `winit` |
+| 1 — Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
+| 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit` |
 | — Facade | `./` (root) | `isomancy` | *all engine crates* | none |
 | 3 — Composition root | `sample/` | `sample` | `isomancy` (facade) | `winit` (owns the event loop) |
 
@@ -96,7 +94,10 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    cycle — treat that error as a design signal, not an obstacle to work around.
 4. **Avoid sideways dependencies within a layer.** `physics` should not depend
    on `render`, `input` should not depend on `physics`, etc. Subsystems
-   communicate through shared `core` types and are composed by `sample`.
+   communicate through shared `core` types and are composed by `sample`. Note
+   the layer-1 subsystems are **modules of one crate (`isomancy-subsys`)**, so
+   the compiler no longer refuses a sideways `use`; keep the modules from
+   reaching into each other by review, not by `cargo`.
 5. **The game owns the loop.** For v1 the `sample` binary owns the `winit` event
    loop, creates the window, feeds raw events to `input`, hands the window to
    `render` for surface creation, steps `physics`, and calls `render`.
