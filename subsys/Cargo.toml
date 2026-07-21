@@ -1,0 +1,18 @@
+[package]
+name = "isomancy-subsys"
+version = "0.1.0"
+edition = "2021"
+description = "Isomancy engine, layer 1: subsystems (assets, …)."
+
+# No internal dependency yet: minimal image loading needs nothing from `core`.
+# `isomancy-core` joins here once level/entity data lands (see the charter).
+[dependencies]
+image.workspace = true
+
+# `image` again as a dev-dependency so the integration tests can build PNG
+# fixtures with it (a crate's normal deps are not in scope for its test crates).
+[dev-dependencies]
+image.workspace = true
+
+[lints]
+workspace = true

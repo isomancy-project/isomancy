@@ -5,6 +5,8 @@
 //! and reach each engine layer by name:
 //!
 //! - [`core`] — layer 0: ECS, hex/2D math, timing (`isomancy-core`).
+//! - [`subsys`] — layer 1: engine subsystems; today `assets` (sprite decoding),
+//!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
 //!
 //! `render`, `physics`, and the other subsystems re-export here as they are
 //! built (see `docs/architecture.md`).
@@ -24,3 +26,5 @@
 //! layering; routing an engine crate through it would form a dependency cycle.
 
 pub use isomancy_core as core;
+
+pub use isomancy_subsys as subsys;

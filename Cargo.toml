@@ -8,22 +8,26 @@ description = "A 2D isometric, hex-grid game engine on wgpu + winit — umbrella
 # Engine crates depend on one another directly (never through this facade).
 [dependencies]
 isomancy-core = { path = "core" }
+isomancy-subsys = { path = "subsys" }
 
 [workspace]
 resolver = "2"
 # Engine crates live at the repo root, one dir per layer, added just-in-time.
 # The root package above (the `isomancy` facade) is itself a workspace member.
 #   core/     layer 0 — isomancy-core        (re-exported as `isomancy::core`)
-#   subsys/*  layer 1 — isomancy-{assets,input,physics,persistence}
+#   subsys/*  layer 1 — isomancy-subsys
 #   render/   layer 2 — isomancy-renderer
 #   sample/   layer 3 — the demo game (depends on `isomancy`; nothing depends on it)
-members = ["core"]
+members = ["core", "subsys"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
 [workspace.dependencies]
 glam = "0.33.2"
 num-traits = "0.2.19"
+# Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
+# are PNG). Add formats to `features` here when a game needs them.
+image = { version = "0.25.5", default-features = false, features = ["png"] }
 
 # House coding rules, machine-checked at `warn` (see CONVENTIONS.md). Crates opt
 # in with `[lints] workspace = true`. Thresholds live in clippy.toml.
