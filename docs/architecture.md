@@ -34,8 +34,8 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │     ├─ input/                winit events → input state   (…::subsys::input)
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
-├─ render/                   layer 2 — isomancy-renderer: wgpu, hex tilemap, sprites  [J-I-T]
-└─ sample/                   layer 3 — the demo game (binary, composition root)       [J-I-T]
+├─ render/                   layer 2 — isomancy-renderer: wgpu; sprites now, hex tilemap next
+└─ sample/                   layer 3 — the demo game (binary, composition root)
 ```
 
 ## Dependency map
@@ -142,9 +142,12 @@ per engine crate as each is built.
   loop. A second game would then re-implement it. Decide later whether to
   extract an `app`/`runtime` crate (window + loop + wiring) so games only supply
   systems. Deferred to avoid premature abstraction.
-- **A2 — Does `render` own the window/surface, or does `sample`?** `wgpu`'s
-  surface is tied to the window handle. Leaning: `sample` creates the window,
-  passes a handle to `render` for surface creation. Confirm when building the
-  renderer.
-- **A3 — Where does `persistence` live?** Its own crate (as drawn) vs. a module
-  in `core`/`assets`. Decide when it's built (mirrors PRD Q4).
+- **A2 — Does `render` own the window/surface, or does `sample`?** **Resolved —
+  `sample` owns the `winit` event loop and `Window`; `render` owns the surface
+  built from it.** The details (the `Arc<Window>` signature, the
+  `Surface<'static>` lifetime) live once in the render charter:
+  [crates/render.md](crates/render.md#who-owns-the-window-resolves-architecture-a2).
+- **A3 — Where does `persistence` live?** PRD Q4 resolved it to its own
+  `subsys/persistence` crate; the remaining sub-question — a module of
+  `isomancy-subsys` vs. a standalone crate — is confirmed when it is built. See
+  [PRD §9](../PRD.md#9-open-questions).

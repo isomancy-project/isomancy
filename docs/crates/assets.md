@@ -8,11 +8,11 @@
 > what they actually need.
 
 **Layout.** `assets` is a module of the layer-1 crate `isomancy-subsys` (at
-`subsys/`, module `subsys/src/assets/`). The `isomancy` facade re-exports the
-crate as `isomancy::subsys`, so consumers reach this subsystem as
+`subsys/`, module `subsys/src/assets/`), re-exported by the facade as
 `isomancy::subsys::assets`; its integration tests name the crate
 `isomancy_subsys`. As a layer-1 subsystem it may depend on `core` and nothing
-else internal (architecture rule 4), and nothing sideways.
+else internal, and nothing sideways (layout and rules:
+[architecture.md](../architecture.md#the-workspace)).
 
 ## Responsibility (the one job)
 
@@ -90,9 +90,10 @@ GPU present.
 
 ## Open questions (`assets`-specific)
 
-- **AS1 — Level/scene data format (PRD Q2).** RON/JSON/TOML/custom, ideally one
-  `serde` stack shared with `persistence`. Deferred until level loading is
-  actually built; the `Image` path does not depend on it.
+- **AS1 — Level/scene data format = [PRD Q2](../../PRD.md#9-open-questions)**
+  (still open). RON/JSON/TOML/custom, ideally one `serde` stack shared with
+  `persistence`; deferred until level loading is actually built. Nothing in the
+  `Image` path depends on it.
 - **AS2 — Handles vs. owned values.** For one sprite, returning an owned `Image`
   is simplest. If the renderer ends up wanting shared/cached textures, introduce
   a handle + manager then, driven by that real need (rule: let the consumer

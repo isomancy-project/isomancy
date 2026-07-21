@@ -17,10 +17,10 @@ It is intentionally *not* meant to be all-powerful — the priority is making on
 simple isometric game work well first.
 
 > **Status: early scaffolding.** The design is documented; the code is just
-> beginning. The layer-0 `isomancy-core` crate is compiling and green — its
-> `math` (hex/2D) and `time` (clock, fixed timestep, timers) modules are
-> implemented; `ecs` is next. See [PRD.md](PRD.md) for the full plan and
-> [docs/architecture.md](docs/architecture.md) for the crate layout.
+> beginning. For the live, authoritative status of each crate — what compiles
+> and passes tests today — see the **"Current state"** section of
+> [AGENTS.md](AGENTS.md). [PRD.md](PRD.md) has the full plan and
+> [docs/architecture.md](docs/architecture.md) the crate layout.
 
 ## Layout
 

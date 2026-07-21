@@ -8,12 +8,12 @@
 > what they actually need.
 
 **Crate layout.** The layer-0 "core" is a single crate, `isomancy-core` (dir
-`core/`), with one module per concern: `math`, `ecs`, `time`. The `isomancy`
-facade re-exports it, so consumers reach it as `isomancy::core::math`, etc. — a
-top-level crate literally named `core` would clash with the standard library,
-but as a re-exported *path segment* under the facade the ergonomic `core` name
-is free. (Inside the crate's own integration tests it is named `isomancy_core`.)
-"Core" below refers to this layer.
+`core/`), with one module per concern: `math`, `ecs`, `time`; the facade
+re-exports it as `isomancy::core` (workspace layout:
+[architecture.md](../architecture.md#the-workspace)). The ergonomic `core` name
+is free only as a re-exported *path segment* — a top-level crate literally named
+`core` would clash with the standard library. (Inside the crate's own integration
+tests it is named `isomancy_core`.) "Core" below refers to this layer.
 
 ## Responsibility (the one job)
 
@@ -144,7 +144,8 @@ If a type is used by two or more other crates, it probably belongs here.
   iteration cost demands it.
 - **C3 — Does `World` hold global resources/singletons**, or only entities?
   Defer; add if needed.
-- **C4 — Fixed vs. variable timestep?** **Resolved: both, "fix your timestep".**
+- **C4 — Fixed vs. variable timestep ([PRD Q3](../../PRD.md#9-open-questions),
+  resolved: both, "fix your timestep").** `core`'s piece:
   `Clock` is the variable source (render/UI move by the real frame delta);
   `FixedTimestep` accumulates that delta and drains fixed steps for
   physics/game-logic determinism, with `alpha()` for render interpolation. The
