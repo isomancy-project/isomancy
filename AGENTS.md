@@ -60,10 +60,21 @@ exist yet:
   `Vec<Option<T>>` per type behind a type-erased map (C2). No archetypes/
   scheduler/tuple-queries yet (deferred until a consumer needs them). Tests in
   `core/tests/ecs-test.rs`.
-- The root `Cargo.toml` lists `members = ["core"]` (more added just-in-time) and
-  pins shared deps (`glam`, `num-traits`) in `[workspace.dependencies]`; crates
-  opt in with `glam.workspace = true`. Engine crates sit one dir per layer at the
-  repo root: `core/`, then `subsys/*`, `render/`, `sample/` as they are built.
+- `isomancy-subsys` (at `subsys/`, layer 1, facade `isomancy::subsys`) is
+  **started** — the crate that holds each subsystem as a module; its first
+  module, `assets` (`isomancy::subsys::assets`), was built to unblock the
+  renderer. So far one job: `Image` — a decoded CPU-side RGBA8 image (`load`
+  from disk via the `image` crate, PNG-only; `from_rgba8`;
+  `dimensions`/`pixels`/`bytes_per_row`) plus an `AssetError`. Deliberately
+  **no `wgpu`**: it hands the renderer plain pixels to upload. No internal deps
+  yet (adds `core` when level/entity data lands). Atlases (R3) and level loading
+  (R13) come later. Tests in `subsys/tests/image-test.rs`; charter in
+  [docs/crates/assets.md](docs/crates/assets.md).
+- The root `Cargo.toml` lists `members = ["core", "subsys"]` (more added
+  just-in-time) and pins shared deps (`glam`, `num-traits`, `image`) in
+  `[workspace.dependencies]`; crates opt in with `glam.workspace = true`. Engine
+  crates sit one dir per layer at the repo root: `core/`, then `subsys/`,
+  `render/`, `sample/` as they are built.
 
 Treat the design docs as the source of truth for *intent*, and the source tree
 as a partial, in-flight realization of it.
