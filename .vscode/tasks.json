@@ -90,6 +90,15 @@
             "problemMatcher": "$rustc"
         },
         {
+            "label": "format check (current file)",
+            "command": "rustfmt",
+            "args": [
+                "--check", "${file}",
+                "--edition", "2021"
+            ],
+            "group": "test"
+        },
+        {
             "label": "format (current file)",
             "command": "rustfmt ${file}",
             "group": "test"
