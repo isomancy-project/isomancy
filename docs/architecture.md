@@ -23,7 +23,7 @@ deliberately **mirrors the source tree**: `isomancy::subsys::assets` is the
 module at `subsys/src/assets/`, so a symbol's namespace tells you where its file
 lives (and vice versa).
 
-```
+```txt
 isomancy/                    (Cargo workspace root = the `isomancy` facade crate)
 ├─ Cargo.toml                [workspace] + [package] isomancy
 ├─ src/lib.rs                facade: `pub use isomancy_core as core;` (+ render/subsys as built)
@@ -109,7 +109,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 
 ## How a frame flows (v1)
 
-```
+```txt
 game loop (in `sample`, driven by winit):
   ├─ input:    translate this frame's winit events → InputState         (input → core)
   ├─ physics:  integrate dynamics, resolve collisions on the World      (physics → core)

@@ -3,6 +3,7 @@
 **Status:** Draft · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18
 
 ## 1. Summary
+
 A 2D game engine written in Rust, built on top of the low-level `wgpu` (GPU) and
 `winit` (windowing) crates, together with a first game that runs on it: a simple
 isometric scene. The project has a dual purpose — to **learn** how a game engine
@@ -14,6 +15,7 @@ subsystem, so subsystems have clean boundaries without the versioning overhead o
 separate published packages.
 
 ## 2. Problem statement
+
 The author wants to genuinely understand game-engine internals — rendering,
 physics, ECS, input, asset handling — which is best learned by building rather
 than by consuming an off-the-shelf engine. At the same time, a throwaway
@@ -25,6 +27,7 @@ closes that gap by producing a small, well-factored engine and a proving-ground
 game in one effort.
 
 ## 3. Goals & success metrics
+
 - **Learn engine architecture** → The author can explain and has personally
   implemented each subsystem (rendering, ECS/core, physics, input, interaction,
   assets); no subsystem is a black box.
@@ -38,6 +41,7 @@ game in one effort.
   the game crate.
 
 ## 4. Target users & use cases
+
 - **Primary user:** The author — as both the engine's developer and its first
   consumer (writing the first game against the engine's API).
 - **Secondary / future user:** A developer (possibly the author later) building
@@ -52,6 +56,7 @@ game in one effort.
 ## 5. Scope
 
 ### In scope (v1)
+
 - **Rendering** — sprite drawing via `wgpu`; hex-grid tilemap rendering
   (isometric / 2.5D projection) with correct depth / draw-order sorting.
 - **Core** — an Entity–Component–System (ECS) model, math utilities, and a game
@@ -74,6 +79,7 @@ game in one effort.
   [docs/crates/](docs/crates/).
 
 ### Out of scope / non-goals (v1)
+
 - **Networking / multiplayer** — single-player, local only.
 - **Editor / visual tooling** — levels are hand-authored as data files; no GUI
   level editor for v1.
@@ -88,10 +94,12 @@ game in one effort.
   demo, not a finished title with multiple levels and win/lose polish.
 
 ## 6. Requirements
+
 Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 **Could** (nice-to-have / later).
 
-**Rendering**
+### Rendering
+
 - R1 (Must) — The system shall open a window and render sprites via `wgpu`.
 - R2 (Must) — The system shall render a hex-grid tilemap in isometric / 2.5D
   projection with correct depth/draw ordering so entities occlude/are occluded
@@ -99,7 +107,8 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R3 (Should) — The system shall support a texture atlas / sprite sheet so many
   sprites share GPU resources.
 
-**Core**
+### Core
+
 - R4 (Must) — The system shall provide an Entity–Component–System (ECS) model
   for representing game objects as entities with composable data components,
   operated on by systems. Scope for v1: a minimal ECS (generational entity ids,
@@ -110,27 +119,32 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   screen coordinate conversion using a defined hex coordinate system, e.g.
   axial/cube).
 
-**Physics**
+### Physics
+
 - R7 (Must) — The system shall integrate basic dynamics: velocity and
   acceleration, with friction and/or gravity.
 - R8 (Must) — The system shall detect collisions between the player and
   walls/obstacles and resolve them so entities do not overlap solids.
 
-**Input**
+### Input
+
 - R9 (Must) — The system shall map `winit` keyboard and mouse events into an
   engine-level input abstraction usable by game code.
 - R10 (Must) — The player character shall be movable around the scene via input.
 
-**Interaction**
+### Interaction
+
 - R11 (Must) — The system shall let the player interact with at least one world
   object (e.g. collect an item or open a door), with observable result.
 
-**Assets & data**
+### Assets & data
+
 - R12 (Must) — The system shall load sprite/atlas assets from disk.
 - R13 (Must) — The system shall load a hand-authored level (tilemap + object
   placement) from a data file.
 
-**Persistence**
+### Persistence
+
 - R17 (Must) — The system shall serialize the current game/world state to disk
   and restore it to an equivalent running state (save / load). The mechanism is
   generic; the set of state a game persists is defined by that game, not the
@@ -138,7 +152,8 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R18 (Should) — The persistence format shall be versioned (or version-tolerant)
   so saved state can survive changes to the data model over time.
 
-**Structure & quality**
+### Structure & quality
+
 - R14 (Must) — The project shall be a single Cargo workspace; engine subsystems
   live in separate internal crates, and a `game` crate depends on the engine
   crates (never the reverse).
@@ -147,6 +162,7 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   compile independently of the `game` crate.
 
 ## 7. Constraints & dependencies
+
 - **Language:** Rust.
 - **External dependencies (foundational, intentional):** `wgpu` (GPU/rendering),
   `winit` (windowing/event loop). Additional small utility crates are acceptable
@@ -161,13 +177,16 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   cross-platform is a possible side-benefit but not a v1 requirement.
 
 ## 8. Assumptions & risks
-**Assumptions**
+
+### Assumptions
+
 - `wgpu` + `winit` are the right foundation and stable enough for the project.
 - Basic dynamics + wall collision is sufficient physics for an isometric v1.
 - Hand-authored data-file levels are acceptable (no editor needed) for v1.
 - Game logic in Rust (no scripting layer) is acceptable for v1.
 
-**Risks**
+### Risks
+
 - **Rust learning curve while learning gamedev (Likelihood: High · Impact:
   Medium).** New to Rust *and* to engines simultaneously. *Mitigation:* keep the
   ECS minimal (per Q1) rather than chasing a full framework; note that ECS's
@@ -189,6 +208,7 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   the non-goals in §5 and the fixed v1 demo definition are the guardrail.
 
 ## 9. Open questions
+
 - **Q1 — ECS vs. simpler entity model for v1? — RESOLVED: ECS.** Chosen as a
   deliberate learning goal and because composition fits both Rust's ownership
   model and the intended games better than an inheritance/OOP layout. Constraint:
@@ -213,6 +233,7 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   Owner: author.
 
 ## 10. Milestones (suggested phasing)
+
 1. **Workspace + window** — Cargo workspace with the crate skeleton; a window
    opens via `winit`, `wgpu` initialized.
 2. **First sprite** — a single sprite rendered on screen through the renderer

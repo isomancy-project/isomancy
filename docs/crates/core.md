@@ -43,6 +43,7 @@ If a type is used by two or more other crates, it probably belongs here.
 ## Public API surface (sketch — will evolve)
 
 **ECS** (`core::ecs`, implemented)
+
 - `Entity` — a lightweight id (index + **generation**), so a freed id can't be
   confused with a newly reused one; a stale handle reads as dead even after its
   index is recycled. Exposes `index()` / `generation()`.
@@ -64,6 +65,7 @@ If a type is used by two or more other crates, it probably belongs here.
   index; swappable for a sparse set later without changing the API.
 
 **Math** (`core::math`, implemented)
+
 - `Vec2` / `Vec3` (f32) — **re-exported from `glam`** (decision C1); the
   Cartesian screen/world vectors.
 - `HexVec<T>` — a hex coordinate: axial `q`, `r` (the two axes **120°** apart)
@@ -82,6 +84,7 @@ If a type is used by two or more other crates, it probably belongs here.
 - Possibly a `Transform` (position, maybe rotation/scale) — not yet added.
 
 **Time** (`core::time`, implemented)
+
 - `Clock` — the **variable**-timestep source. `tick()` reads the wall clock and
   returns the real delta since the last tick; also tracks total `elapsed`.
   `advance(dt)` injects an exact delta for deterministic loops / tests.

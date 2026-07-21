@@ -75,7 +75,7 @@ period, body wrapped at 72. Keep each commit one logical change.
 ## What is (and isn't) enforced automatically
 
 | Rule | Tool |
-|------|------|
+| ---- | ---- |
 | Line length, formatting | `cargo fmt` / rustfmt, `.editorconfig` |
 | No warnings | `cargo clippy --all-targets`, `cargo build` |
 | Commit message shape | `gitlint` |

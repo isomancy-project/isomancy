@@ -164,7 +164,7 @@ The golden rules to enforce when touching crate boundaries:
 Everything reads/writes the ECS `World` in `core`; subsystems never talk to each
 other directly:
 
-```
+```txt
 game loop (in `sample`, driven by winit):
   ├─ input:    winit events → InputState        (input → core)
   ├─ physics:  integrate dynamics, resolve collisions on World  (physics → core)
