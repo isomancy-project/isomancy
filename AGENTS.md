@@ -49,46 +49,59 @@ exist yet:
     `AssetError`. Deliberately **no `wgpu`** — it hands the renderer plain pixels
     to upload. Atlases (R3) and level loading (R13) come later. Charter:
     [assets.md](docs/crates/assets.md); tests in `subsys/tests/image-test.rs`.
-  - `input` (M4) turns `winit` keyboard events into queryable state: a small
-    engine-owned `Key` vocabulary, `map_keycode` (pure `KeyCode` → `Key`), and an
-    `InputState` with a testable `apply` core, a thin `process_key` `winit`
-    adapter, and `is_held`/`just_pressed`/`end_frame`. Deliberately **pure state
-    — no `glam`, no key→motion mapping** (that stays in `sample`, mirroring how
-    `assets` stays free of `wgpu`). Charter: [input.md](docs/crates/input.md);
-    tests in `subsys/tests/input-test.rs`.
+  - `input` (M4) turns `winit` keyboard **and mouse** events into queryable
+    state: a small engine-owned `Key` vocabulary, `map_keycode` (pure `KeyCode` →
+    `Key`), and an `InputState` with a testable `apply` core, a thin `process_key`
+    `winit` adapter, `is_held`/`just_pressed`, plus **mouse state** — cursor
+    position (`set_cursor`/`cursor() -> Option<(f32, f32)>`) and a per-frame scroll
+    accumulator (`add_scroll`/`scroll()`, reset by `end_frame`). Deliberately
+    **pure state — no `glam`, no input→motion mapping** (that stays in `sample`,
+    mirroring how `assets` stays free of `wgpu`). Charter:
+    [input.md](docs/crates/input.md); tests in `subsys/tests/input-test.rs`.
 - `isomancy-renderer` (at `render/`, layer 2, facade `isomancy::render`) is
-  **through M4 and green** — the `wgpu` renderer, the only crate that speaks GPU.
-  **M1** builds the `wgpu` stack and clears the frame; **M3** reads the ECS
-  `World` and draws its tiles (entities with a `Sprite` + `IHex`) as one
-  **instanced**, **painter's-sorted** (back-to-front, by grid Y then height `h`)
-  hex tilemap, viewed through a pan/zoom `Camera` with a fixed **true isometric**
-  tilt (`≈ 35.264°`; ground foreshortened, height risen separately). M2's
-  single-sprite path was subsumed by the tilemap. **M4** adds moving actors:
-  a `Sprite` entity is positioned by its `FHex` if it has one (an actor),
-  else its `IHex` (a fixed tile) — one draw path. `Camera::look_at` lets the
-  view follow an actor, and a per-actor `Visibility` policy
-  (`Always`/`Occludable`/`Hidden`, default `Occludable`) drives an **X-ray
-  cutout**: raised tiles (`h > 0`) drawn in front of an `Always` actor and
-  overlapping it on screen fade their tint alpha to `OCCLUSION_ALPHA` (all
-  CPU-side instance assembly — no pipeline/shader change). Modules: `renderer`
-  (GPU core and frame loop), `camera`, and `tilemap` (owns the pipeline). API:
-  `Renderer::new(window, tile_texture)`, `resize`, `render(&World, &Camera)`;
-  exports `Renderer`, `Camera`, `Sprite`, `Visibility`, `RendererError`. Depends
-  on `core`, `subsys`, `wgpu`/`winit`, and `glam`. Charter + milestone map:
-  [render.md](docs/crates/render.md).
-- `sample` (at `sample/`, layer 3, the demo binary) is **through M4 and green** —
-  the composition root. It owns the `winit` event loop and window, builds the
-  scene as `World` entities (a hexagonal patch of tiles: each with an `IHex`
-  position and a `Sprite` tint, plus a raised central cluster), and generates the
-  hex tile texture via `assets::Image`. **M4** adds a movable `Player` (a marker
-  plus a continuous grid-space `Vec2`), drawn as a raised `Sprite` + `FHex` with
-  `Visibility::Always`, and a stationary `Occludable` NPC behind the cluster as a
-  contrast (it hides while the player X-rays through). The loop now runs on
-  `ControlFlow::Poll` (continuous redraw via `about_to_wait`); each frame it
-  ticks the `Clock`, builds a normalized grid-space direction from held W/A/S/D +
-  arrows, integrates `player_pos += dir * SPEED * dt`, rewrites the player's
-  `FHex`, calls `Camera::look_at(player_pos)`, renders, then `InputState::
-  end_frame()`. `+`/`-` still zoom. The frame flow is now
+  **through the pre-physics 3D-mesh step and green** — the `wgpu` renderer, the
+  only crate that speaks GPU. **M1** builds the `wgpu` stack and clears the frame;
+  **M3/M4** read the ECS `World` and draw its entities through a pan/zoom `Camera`
+  with a fixed **true isometric** tilt (`≈ 35.264°`; ground foreshortened, height
+  risen separately), following an actor via `Camera::look_at`. The **3D-mesh
+  step** (after M3/M4, before physics — PRD milestone 5) retired the flat-quad
+  tilemap, its shared tile texture, and the CPU painter's sort: every drawable is
+  now a **flat-shaded 3D mesh** (a `Shape` = `ShapeKind` + flat color) placed by a
+  model matrix and lit by one fixed directional light + ambient. Tiles are hex
+  slabs (height from `IHex::h()`), objects are house/cylinder/sphere, actors are
+  prisms, plus a facing `Marker`; an optional `Facing(f32)` yaws a mesh.
+  A real **depth buffer** (`Depth32Float`, `Less`) resolves occlusion, so
+  instances upload in any order (**resolves RN2: depth buffer, not painter's**).
+  `Visibility::Always` (the player) keeps its always-visible behavior via a
+  **depth-fail ghost pass** (second pipeline, `depth_compare: Greater`, no depth
+  write, alpha-blended at `GHOST_ALPHA = 0.3`) — a translucent silhouette through
+  occluders; `Occludable` (default) / `Hidden` unchanged. `Camera` now outputs a
+  real `clip.z` via `view_proj` (framing byte-identical to before) and gains
+  `screen_to_ground(px, size)` (cursor → ground-plane grid coords, for aiming).
+  Modules: `renderer` (GPU core + depth buffer + frame loop), `camera`, `scene`
+  (pipelines + public vocabulary), `mesh` (procedural primitives), `scene.wgsl`;
+  the `tilemap`/`tilemap.wgsl` path is deleted. API: `Renderer::new(window)` (the
+  `tile_texture` param is **dropped**), `resize`, `render(&World, &Camera)`;
+  exports `Renderer`, `Camera`, `Shape`, `ShapeKind`, `Facing`, `Visibility`,
+  `RendererError`. Depends on `core`, `subsys` (though `assets::Image` is
+  presently **unused** — the meshes are untextured), `wgpu`/`winit`, and `glam`.
+  Charter + milestone map: [render.md](docs/crates/render.md).
+- `sample` (at `sample/`, layer 3, the demo binary) is **through the 3D-mesh step
+  and green** — the composition root. It owns the `winit` event loop and window
+  and builds a **3D scene** as `World` entities: a hexagonal patch of hex-slab
+  ground tiles (each an `IHex` + a `Shape` tint, plus a raised central cluster),
+  a house/cylinder/sphere sitting on flat tiles, a movable `Player` prism (a
+  continuous grid-space `Vec2` + `FHex`) with `Visibility::Always` and a `Marker`
+  aimed at the mouse (via `Camera::screen_to_ground` + `Vec2::to_angle`), and a
+  stationary `Occludable` NPC prism behind the cluster (it hides while the player
+  ghosts through). The old `hex_tile_image`/`assets::Image` texture generation is
+  **deleted** — `Renderer::new(window)` takes no texture. The loop runs on
+  `ControlFlow::Poll` (continuous redraw via `about_to_wait`); each frame it ticks
+  the `Clock`, builds a normalized grid-space direction from held W/A/S/D + arrows,
+  integrates `player_pos += dir * SPEED * dt`, rewrites the player's `FHex` and
+  `Facing`, calls `Camera::look_at(player_pos)`, renders, then `InputState::
+  end_frame()`. It forwards `winit`'s `CursorMoved`/`MouseWheel` into `InputState`;
+  the mouse wheel and `+`/`-` both zoom. The frame flow is
   `input → game-rules(move) → render`. Reaches the engine only through the
   `isomancy` facade; never names `wgpu`. Run with `cargo run -p sample`.
 - The root `Cargo.toml` lists `members = ["core", "subsys", "render", "sample"]`

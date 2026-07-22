@@ -114,7 +114,7 @@ game loop (in `sample`, driven by winit):
   ├─ input:    translate this frame's winit events → InputState         (input → core)
   ├─ physics:  integrate dynamics, resolve collisions on the World      (physics → core)
   ├─ sample:   apply game rules / interactions to the World             (sample → core)
-  └─ render:   read World (Position, Sprite, tilemap) → draw            (render → core, assets)
+  └─ render:   read World (IHex/FHex, Shape) → draw 3D meshes           (render → core)
 ```
 
 Everything reads and writes the ECS `World` defined in `core`; the subsystems

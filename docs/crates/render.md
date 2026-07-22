@@ -17,9 +17,10 @@ depends on it except the facade and `sample`. Layout and dependency direction:
 
 `render` turns **engine state into pixels on the screen** using `wgpu`. It owns
 every GPU concept in the project — the surface, device, queue, pipelines,
-shaders, textures, samplers, bind groups, and the per-frame render pass — and
-nothing else touches them. Given a window (from `sample`) and CPU-side pixels
-(an [`Image`] from `assets`), it configures a swapchain and draws.
+shaders, the depth buffer, textures, samplers, bind groups, and the per-frame
+render pass — and nothing else touches them. Given a window (from `sample`), it
+configures a swapchain and a depth buffer and draws the `World`'s entities as
+flat-shaded **3D meshes**.
 
 Its scope grows with the milestones:
 
@@ -28,25 +29,37 @@ Its scope grows with the milestones:
   frame to a color each present. Proves the GPU stack is alive.
 - **M2 — first sprite:** upload one `assets::Image` into a `wgpu::Texture`,
   bind it with a sampler, and draw a textured quad through a small WGSL pipeline
-  with alpha blending. *(Subsumed by the tilemap draw path in M3.)*
-- **M3 — hex tilemap:** read the ECS `World`, project each tile
-  (`Sprite` + `IHex`) through `core::math`, and draw them **instanced** —
-  painter's-sorted on the CPU (back-to-front, by grid Y then height `h`) so
-  nearer/higher tiles overdraw farther ones. Viewed through a pan/zoom
-  [`Camera`]. Height `h` gives the 2.5D lift.
+  with alpha blending. *(Subsumed by the tilemap draw path in M3, and its texture
+  upload retired entirely with the 3D-mesh step below.)*
+- **M3 — hex tilemap:** read the ECS `World`, project each tile through
+  `core::math`, and draw the tiles **instanced** — painter's-sorted on the CPU
+  (back-to-front, by grid Y then height `h`) so nearer/higher tiles overdraw
+  farther ones. Viewed through a pan/zoom [`Camera`]. Height `h` gives the 2.5D
+  lift. *(The flat-quad tilemap and its CPU painter's sort were replaced by the
+  3D-mesh step below; the depth buffer now resolves occlusion.)*
 - **M4 — input-driven movement:** draw moving **actors** on top of the tilemap.
-  A `Sprite` entity is positioned by its `FHex` if it has one (an actor, used
-  directly), else its `IHex` (a fixed tile) — one draw path, painter sort
-  unchanged. [`Camera::look_at`] makes the view follow an actor. A per-actor
-  [`Visibility`] policy drives an **X-ray cutout** so an actor is never lost
-  behind terrain (see *Public API surface* below).
-- **M5+ (later):** a texture atlas / real tile art, richer scenes — see *Out of
-  scope* below.
+  A drawable is positioned by its `FHex` if it has one (an actor, used directly),
+  else its `IHex` (a fixed tile) — one draw path. [`Camera::look_at`] makes the
+  view follow an actor. A per-actor [`Visibility`] policy keeps an `Always` actor
+  readable behind terrain (originally a CPU X-ray cutout, now the depth-fail
+  **ghost pass** described below).
+- **3D meshes + depth buffer (pre-physics):** retire the flat-quad tilemap and
+  the shared tile texture; draw every entity as a flat-shaded **3D mesh** with a
+  real **depth buffer** (`Depth32Float`, compare `Less`). Tiles become hex slabs
+  (height from `IHex::h()`), objects/actors become procedural primitives, one
+  fixed directional light shades them. `Camera` gains a real `clip.z`
+  (`view_proj`) plus a `screen_to_ground` cursor un-project; the `Always`
+  visibility policy becomes a depth-fail ghost pass. This sits after M3/M4 and
+  before **physics** (PRD milestone 5). See *Public API surface* and RN2 below.
+- **Later:** a texture atlas / real art for textured billboard actors, richer
+  scenes — see *Out of scope* below.
 
 The load-bearing design line, mirroring `assets`: **only `render` speaks
-`wgpu`.** `core` gives it math/ECS types, `assets` gives it plain pixels; the
-renderer is the single place textures and pipelines exist. This keeps
-`render → {core, assets}` acyclic and keeps GPU types out of the lower layers.
+`wgpu`.** `core` gives it math/ECS types; the renderer is the single place
+textures, pipelines, and the depth buffer exist. This keeps `render → core`
+acyclic and keeps GPU types out of the lower layers. The current 3D meshes are
+untextured, so `render` no longer consumes `assets::Image` — the dependency on
+`subsys` is kept for the textured-actor work R3 will bring back.
 
 ## Who owns the window (resolves architecture A2)
 
@@ -60,44 +73,62 @@ The game pumps events, calls `resize` on `Resized`, and `render` on
 
 ## Public API surface (sketch — will evolve)
 
-**`Renderer`** (implemented through M3)
+**`Renderer`** (implemented through the 3D-mesh step)
 
-- `Renderer::new(window: Arc<Window>, tile_texture: &Image) -> Result<Renderer, RendererError>`
+- `Renderer::new(window: Arc<Window>) -> Result<Renderer, RendererError>`
   — synchronous (blocks on the async `wgpu` init via `pollster` internally, so
   `sample` needs no async runtime). Creates the instance/surface/adapter/device,
-  configures the swapchain, uploads the shared tile texture, and builds the
-  tilemap pipeline.
-- `resize(&mut self, width: u32, height: u32)` — reconfigure the surface (ignores
-  a zero dimension, i.e. a minimized window). The camera reads the size at draw
-  time, so nothing else recomputes here.
+  configures the swapchain, allocates the depth buffer, and builds the scene
+  pipelines. **No texture parameter** — the flat-shaded meshes are untextured, so
+  the old `tile_texture: &Image` argument is gone.
+- `resize(&mut self, width: u32, height: u32)` — reconfigure the surface and
+  recreate the depth buffer to match (ignores a zero dimension, i.e. a minimized
+  window). The camera reads the size at draw time, so nothing else recomputes
+  here.
 - `render(&mut self, world: &World, camera: &Camera) -> Result<(), RendererError>`
-  — project `world`'s tiles through `camera`, clear, draw the painter's-sorted
-  tilemap, present. **Transient** surface errors are absorbed here
-  (`Lost`/`Outdated` reconfigure and skip the frame) so `sample` never has to
-  name a `wgpu` type; only an unrecoverable error surfaces.
+  — project `world`'s drawables through `camera`, clear color and depth, draw the
+  depth-tested meshes (opaque pass, then the ghost pass), present. **Transient**
+  surface errors are absorbed here (`Lost`/`Outdated` reconfigure and skip the
+  frame) so `sample` never has to name a `wgpu` type; only an unrecoverable error
+  surfaces.
 
 **`Camera`** — a pan/zoom view over grid space with a **true isometric** tilt
-baked in; `grid_to_clip(size)` builds the `Mat4` the shader uses. The tilt is the
+baked in; `view_proj(size)` builds the `Mat4` the shader uses. The tilt is the
 `arctan(√2/2) ≈ 35.264°` camera elevation: the ground (grid Y) foreshortens by
 `sin θ = 1/√3`, height rises by `cos θ = √(2/3)`. Because those differ, the matrix
 maps a 3D `(x, y, h)` point (height in `z`), so height is *not* squashed with the
-ground. `look_at(center)` (M4) re-centres the view on a grid-space point so the
-camera can follow an actor; `pan`/`zoom_by` are unchanged. Free rotation is still
-deferred (see RN1).
+ground. The `clip.x`/`clip.y` framing is byte-identical to the old flat camera;
+what is new is a real `clip.z` **view-depth** so the depth buffer can resolve
+occlusion. `screen_to_ground(px, size)` un-projects a cursor position (physical
+pixels, top-left origin) to the grid point on the ground plane (`h == 0`) — used
+by `sample` for mouse aiming (e.g. the yaw from an actor toward the cursor).
+`look_at(center)` (M4) re-centres the view on a grid-space point so the camera can
+follow an actor; `pan`/`zoom_by` are unchanged. Free rotation is still deferred
+(see RN1).
 
-**`Sprite`** — the appearance **component** `sample` attaches to entities. For M3
-it is a `tint` over the shared tile texture; a texture/atlas handle joins it with
-R3. Position is read from the entity's own `core` coordinate (no `render` wrapper
-type): an `FHex` marks a smoothly-moving **actor** (checked first, so a fractional
-position wins), else an `IHex` marks a fixed **tile** (M4).
+**`Shape`** — the appearance **component** `sample` attaches to entities (the
+replacement for the old `Sprite`). `Shape { kind: ShapeKind, color: [f32; 4] }`:
+a mesh choice plus a flat linear-RGBA color, lit by the scene's one directional
+light. Position is read from the entity's own `core` coordinate (no `render`
+wrapper type): an `FHex` marks a smoothly-moving **actor** (checked first, so a
+fractional position wins), else an `IHex` marks a fixed **tile**.
 
-**`Visibility`** (M4) — a per-**actor** occlusion policy component. `Always` keeps
-the actor readable through terrain: raised tiles (`h > 0`) drawn in front of it
-and overlapping its iso-screen point (within `TILE_HALF`) have their tint alpha
-multiplied by `OCCLUSION_ALPHA` (`0.35`), an **X-ray cutout**. `Occludable` (the
-default when the component is absent) just lets painter order hide it; `Hidden`
-skips the entity. It has no effect on plain tiles. The cutout is pure CPU-side
-instance assembly — no depth buffer, pipeline, or shader change.
+**`ShapeKind`** — which procedural mesh a drawable is:
+`HexSlab` (the ground/terrain tile, its column height from `IHex::h()`), `House`,
+`Cylinder`, `Sphere` (scene objects), `Prism` (an actor), and `Marker` (a
+facing gizmo). Non-`HexSlab` shapes rest on the terrain surface (the slab top).
+
+**`Facing`** — an optional `Facing(f32)` yaw (radians about the vertical axis)
+applied to a drawable's mesh; absent means yaw `0.0`. Tiles leave it off; oriented
+shapes (a house, a mouse-aimed actor/marker) set it.
+
+**`Visibility`** — a per-**actor** occlusion policy component, retained across the
+3D step. `Always` keeps the actor readable through terrain via a **depth-fail
+ghost pass**: a second pipeline draws the actor only where an occluder covers it
+(`depth_compare: Greater`, no depth write, alpha-blended at a fixed
+`GHOST_ALPHA = 0.3`), so it shows as a translucent silhouette. `Occludable` (the
+default when the component is absent) just lets the depth buffer hide it; `Hidden`
+skips the entity.
 
 **`RendererError`** — one variant per fallible `wgpu` step: init
 (`CreateSurface`, `RequestAdapter`, `RequestDevice`, `NoSurfaceConfig`) plus
@@ -107,15 +138,18 @@ handles a plain `RendererError`. Implements `std::error::Error`;
 `#[non_exhaustive]`.
 
 **Internal draw paths.** Each draw path is its own module owning its GPU
-resources by value: `tilemap` (the `TilemapPipeline`) today, a sibling per new
-path (e.g. entities/units) later. `Renderer` owns the shared GPU core and
-composes them.
+resources by value: `scene` (the `ScenePipeline` — the opaque and ghost pipelines
+plus the per-`ShapeKind` mesh/instance buffers) reading `mesh` (procedural
+primitives) and `scene.wgsl` (flat directional shading). `Renderer` owns the
+shared GPU core (surface/device/queue/config + depth buffer) and composes them.
+The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 
 ## Dependencies
 
 - **Internal:** `isomancy-core` (math/ECS vocabulary — reads `World` for
-  positions/sprites once the scene is wired) and `isomancy-subsys` (for
-  `assets::Image`, the CPU pixels it uploads). Never `sample`; never the facade.
+  positions and `Shape`s) and `isomancy-subsys` (kept as a dependency, but its
+  `assets::Image` is presently **unused** — the 3D meshes are untextured; the
+  dep returns to use with textured actors, R3). Never `sample`; never the facade.
 - **External (v1):** `wgpu` (GPU), `winit` (the `Window` type it builds a
   surface from), `pollster` (block on `wgpu`'s async init so the public API is
   sync), `bytemuck` (cast POD vertex/instance/uniform structs to bytes), `glam`
@@ -125,24 +159,27 @@ composes them.
 ## In scope (v1, as milestones demand)
 
 - Surface/device setup and a per-frame clear (M1).
-- Texture upload from `assets::Image` (M2, now the shared tile texture).
-- A pan/zoom `Camera` and the iso/2.5D **hex tilemap** read from the `World`,
-  instanced, with painter's **depth sorting** (M3, PRD R4–R8). ✅
-- Moving **actors** (`FHex`-positioned sprites) drawn over the tilemap, a
-  follow `Camera::look_at`, and the `Visibility` X-ray occlusion cutout
+- A pan/zoom `Camera` and the iso hex terrain read from the `World`, drawn
+  instanced (M3, PRD R4–R8). ✅
+- Moving **actors** (`FHex`-positioned drawables) drawn over the terrain, a
+  follow `Camera::look_at`, and mouse aiming via `screen_to_ground`
   (M4, PRD R2/R10). ✅
+- **3D meshes + depth buffer**: flat-shaded procedural primitives, one directional
+  light, a `Depth32Float` depth buffer resolving occlusion, and the `Always`
+  ghost pass (pre-physics). ✅
 - Next: a texture atlas for varied tile/actor art (R3).
 
 ## Out of scope (v1)
 
 - **No windowing or event loop, no input.** `render` receives a `Window` and
   draws; `sample` owns the loop and feeds `input` (architecture rule 5).
-- **No asset decoding or file IO** — it consumes an already-decoded `Image`;
-  loading/atlases live in `assets`.
+- **No asset decoding or file IO** — when textured art returns it will consume an
+  already-decoded `Image`; loading/atlases live in `assets`.
 - **No game rules or ECS mutation** — it *reads* the `World` to draw; it never
   applies game logic (that is `sample`) or physics.
-- **No 3D.** 2D/iso only; the `h` height axis is for 2.5D stacking, not a 3D
-  pipeline.
+- **Fixed isometric only.** The meshes are 3D and depth-tested, but the camera is
+  a fixed true-isometric ortho view — no free rotation (RN1), no perspective, no
+  general 3D scene graph.
 - Text/UI, post-processing, shadows, multi-pass effects — not for the v1 demo.
 
 ## Open questions (`render`-specific)
@@ -150,19 +187,23 @@ composes them.
 - **RN1 — Camera type: here or in `core`? — RESOLVED (M3): here, in `render`.**
   The pan/zoom `Camera` (with the fixed **true isometric** tilt described under
   *Public API surface* above) is view state, so per rule 1 it lives in `render` —
-  only `render` consumes it today. **Free rotation is deferred.** If `input`
-  (tile picking) or `physics` later needs screen↔world, a minimal transform may
-  move down to `core` then.
-- **RN2 — Tilemap draw path & depth. — RESOLVED (M3): instanced + painter's.**
-  One instanced draw (a quad per tile, per-instance grid center + tint), CPU
-  painter's-sorted back-to-front by grid Y then height `h`. No depth buffer —
-  that keeps alpha-blended tile edges correct. Revisit batching/atlas when tile
-  count or distinct art grows (R3).
-- **RN3 — Surface format & color space.** The renderer uploads the tile texture
-  as `Rgba8UnormSrgb` and takes the surface's default (sRGB) format so blending
-  is gamma-correct. Revisit if an HDR or non-sRGB target is ever needed.
+  only `render` consumes it today. **Free rotation is deferred.** Screen→world is
+  now partly answered — `Camera::screen_to_ground` un-projects the cursor to the
+  ground plane, staying in `render` for the mouse-aiming need; if `physics` or a
+  general `input` picker later needs it, a minimal transform may move to `core`.
+- **RN2 — Draw path & depth. — RESOLVED: a real depth buffer.** The initial M3
+  path was one instanced flat-quad draw, CPU painter's-sorted back-to-front by
+  grid Y then height `h`, with no depth buffer. The 3D-mesh step replaced that
+  with a `Depth32Float` depth buffer (opaque pass `compare: Less`, depth-writing)
+  so the GPU resolves occlusion and instances upload in any order. The
+  `Visibility::Always` ghost pass depends on it (a `Greater` depth-fail pass).
+  Alpha-blended silhouette edges are limited to that translucent ghost, so
+  dropping the painter's sort costs no correctness. Revisit batching/atlas when
+  tile count or distinct art grows (R3).
+- **RN3 — Surface format & color space.** The renderer takes the surface's default
+  (sRGB) format so alpha blending (the ghost pass) is gamma-correct. When textured
+  art returns it will upload as `Rgba8UnormSrgb` to match. Revisit if an HDR or
+  non-sRGB target is ever needed.
 - **RN4 — Sync vs. async init.** `new` blocks via `pollster` to keep `sample`
   free of an async runtime. If loading ever goes async (streaming assets),
   reconsider — but not for the v1 demo.
-
-[`Image`]: ../../subsys/src/assets/image.rs

@@ -17,10 +17,13 @@ else internal, and nothing sideways (layout and rules:
 ## Responsibility (the one job)
 
 `assets` turns **on-disk data into engine-ready values** — the loading /
-decoding boundary between files and the rest of the engine. It is built
-just-in-time: the first consumer is the renderer, which for milestone 2 ("first
-sprite") needs one thing — decoded sprite pixels to upload to the GPU. So today
-the crate does exactly that and no more.
+decoding boundary between files and the rest of the engine. It was built
+just-in-time for milestone 2 ("first sprite"), which needed one thing — decoded
+sprite pixels to upload to the GPU. **The renderer no longer consumes `Image`:**
+its move to flat-shaded 3D meshes (pre-physics) dropped the tile texture, so
+`Image` currently has no live consumer. It stays because the loader is correct and
+its next consumer is near — textured **billboard actors** (R3) and level loading
+(R13). So today the crate still does exactly image decode and no more.
 
 The load-bearing design line: **`assets` never touches `wgpu`.** Layer 1 hands
 the renderer plain CPU-side pixels (an [`Image`]); the renderer (layer 2) owns
@@ -72,8 +75,10 @@ GPU present.
 
 ## In scope (v1, as consumers demand it)
 
-- **Now:** decode sprite images from disk into `Image` (satisfies PRD R12, and
-  unblocks the renderer's first sprite).
+- **Now:** decode sprite images from disk into `Image` (satisfies PRD R12). This
+  unblocked the renderer's first sprite; with the renderer now on untextured 3D
+  meshes it points forward to textured billboard actors, not the current draw
+  path.
 - **Next, when the renderer/tilemap asks for it:** a texture **atlas** /
   sprite-sheet source (PRD R3) — sub-rects over one `Image` — and loading a
   **hand-authored level** file (tilemap + object placement, PRD R13). The level

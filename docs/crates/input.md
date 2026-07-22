@@ -16,19 +16,22 @@ nothing sideways (layout and rules:
 
 ## Responsibility (the one job)
 
-`input` turns **`winit` keyboard events into queryable state** — the boundary
-between `winit`'s event stream and the rest of the engine. It is built
+`input` turns **`winit` keyboard and mouse events into queryable state** — the
+boundary between `winit`'s event stream and the rest of the engine. It is built
 just-in-time: the first consumer is milestone 4 ("input + movement"), which needs
-to know, each frame, *which keys are held* (to move a character) and *which were
-just pressed* (edge actions). So today the module answers exactly those two
+to know, each frame, *which keys are held* (to move a character), *which were
+just pressed* (edge actions), *where the cursor is* (to aim), and *how far the
+wheel scrolled this frame* (to zoom). So today the module answers exactly those
 questions and no more.
 
 The load-bearing design line, mirroring `assets`: **`input` is pure state — it
-never touches `glam` and never maps a key to a motion.** It records which of the
-engine's own [`Key`]s are down; deciding that `W` means "north-west" or that
-`Plus` zooms is game *meaning*, and that lives in `sample`. This keeps the
-`sample → input → core` direction acyclic and leaves the game free to rebind keys
-to actions without the subsystem having an opinion.
+never touches `glam` and never maps a key, cursor, or scroll to a motion.** It
+records which of the engine's own [`Key`]s are down, where the cursor last was
+(physical pixels), and how far the wheel has scrolled since the last frame;
+deciding that `W` means "north-west", that the cursor position aims an actor, or
+that the wheel zooms is game *meaning*, and that lives in `sample`. This keeps the
+`sample → input → core` direction acyclic and leaves the game free to rebind
+inputs to actions without the subsystem having an opinion.
 
 ## The `Key` boundary (and why)
 
@@ -57,12 +60,19 @@ factored into two pure, unit-testable pieces:
 
 `is_held` / `just_pressed` read the state; `end_frame` (called once per frame,
 after reading) ages out the "just pressed" set so it means *newly pressed this
+frame*, and resets the scroll accumulator so `scroll` means *scrolled this
 frame*.
+
+The mouse rides the same `winit`→state boundary and stays just as thin:
+`sample` forwards `winit`'s `CursorMoved` to `set_cursor(x, y)` and `MouseWheel`
+to `add_scroll(delta)`. `cursor` reads back the last position (or `None` until the
+mouse has moved) and `scroll` the per-frame total — both plain state, no `glam`.
 
 ## Explicitly NOT `input`'s job
 
-- **No motion / no `glam`** — it does not turn keys into vectors, camera moves,
-  or actions. Key→meaning mapping lives in `sample`.
+- **No motion / no `glam`** — it does not turn keys, the cursor, or scroll into
+  vectors, camera moves, or actions. Input→meaning mapping lives in `sample`
+  (which un-projects the cursor through the `Camera` and scales scroll into zoom).
 - **No windowing or event loop** — it consumes `winit` *events* handed to it;
   `sample` owns the loop and the `Window` (architecture rule 5).
 - **No game rules** — it reports device state, not what the game does with it.
@@ -73,7 +83,9 @@ frame*.
 - `map_keycode(code) -> Option<Key>` — pure `KeyCode` → `Key` lookup.
 - `InputState` — `new()`; `apply(key, pressed)` (testable core);
   `process_key(&KeyEvent)` (thin `winit` adapter); `is_held(key)`;
-  `just_pressed(key)`; `end_frame()`.
+  `just_pressed(key)`; mouse state `set_cursor(x, y)` / `cursor() -> Option<(f32,
+  f32)>` and `add_scroll(delta)` / `scroll() -> f32`; `end_frame()` (ages out
+  `just_pressed` **and** the scroll accumulator; leaves held keys and the cursor).
 
 ## Dependencies
 
@@ -86,9 +98,10 @@ frame*.
 
 ## Out of scope (v1)
 
-- **Mouse** — cursor position, buttons, tile picking (screen↔world). Deferred
-  until a consumer needs it; picking may pull a minimal transform into `core`
-  (see render RN1). Keyboard is enough to move the M4 character.
+- **Mouse buttons & tile picking** — cursor position and per-frame scroll are now
+  recorded (above), but button state and screen↔world *tile picking* are still
+  out; picking may pull a minimal transform into `core` (see render RN1, and the
+  `Camera::screen_to_ground` un-project `sample` uses today for aiming).
 - **Gamepad / other devices**, and **text / IME input**.
 - **Rebindable bindings / action maps** — `Key`→action is the game's concern for
   now; a reusable binding layer waits for a real reuse story.
@@ -101,6 +114,8 @@ frame*.
   second consumer or a config-driven rebinding need appears, a small action-map
   layer could live here (still `glam`-free) or in `sample`; decide when the need
   is real, per "let the consumer drive the API."
-- **IN2 — Mouse & tile picking.** When added, screen→world picking needs a
-  transform the `Camera` currently owns in `render`; coordinate with render RN1
-  on whether a minimal transform moves down to `core`.
+- **IN2 — Mouse & tile picking.** Cursor position and scroll now live here; what
+  remains open is *tile picking* proper (screen→world onto a `HexVec`). It needs a
+  transform the `Camera` owns in `render` (`screen_to_ground` today); coordinate
+  with render RN1 on whether a minimal transform moves down to `core` when a
+  second consumer appears.
