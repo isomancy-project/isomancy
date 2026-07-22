@@ -1,15 +1,22 @@
 //! `input` — the engine's layer-1 input subsystem, a module of
-//! `isomancy-subsys`: turning `winit` keyboard events into queryable state.
+//! `isomancy-subsys`: turning `winit` keyboard and mouse events into queryable
+//! state.
 //!
 //! This module owns the boundary between `winit`'s event model and the rest of
-//! the engine. It answers two questions each frame — *is this key held?* and
-//! *was this key just pressed?* — over a small, engine-owned [`Key`] vocabulary,
-//! so game and renderer code never has to name `winit`'s large `KeyCode` enum.
+//! the engine. For the keyboard it answers two questions each frame — *is this
+//! key held?* and *was this key just pressed?* — over a small, engine-owned
+//! [`Key`] vocabulary, so game and renderer code never has to name `winit`'s
+//! large `KeyCode` enum. For the mouse it records the last cursor position (in
+//! physical pixels) and a per-frame scroll accumulator. The `winit`→state
+//! boundary is the same for both: the sample forwards `KeyboardInput`,
+//! `CursorMoved`, and `MouseWheel` events into this state.
 //!
 //! It is deliberately **pure state**: no `glam`, no axes, no "camera moves left
-//! on `Left`" mapping. Turning keys into motion is game *meaning* and lives in
+//! on `Left`" mapping, no reduction of `winit`'s `MouseScrollDelta` variants.
+//! Turning keys, cursor, and scroll into motion is game *meaning* and lives in
 //! the `sample` crate — mirroring how `assets` stays free of `wgpu`. This module
-//! only records which of *our* keys are down.
+//! only records which of *our* keys are down, where the cursor last was, and how
+//! far it has scrolled this frame.
 //!
 //! ## Why the logic is split
 //!
@@ -93,14 +100,17 @@ pub fn map_keycode(code: KeyCode) -> Option<Key> {
     }
 }
 
-/// Queryable keyboard state: which engine [`Key`]s are currently held, and which
-/// became held this frame.
+/// Queryable input state: which engine [`Key`]s are currently held, which became
+/// held this frame, where the mouse cursor last was, and how far it has scrolled
+/// this frame.
 ///
-/// Feed it `winit` events via [`process_key`](Self::process_key) (or drive the
-/// core directly with [`apply`](Self::apply)), read it with
-/// [`is_held`](Self::is_held) / [`just_pressed`](Self::just_pressed), then call
-/// [`end_frame`](Self::end_frame) once per frame to age out the "just pressed"
-/// set.
+/// Feed it `winit` events via [`process_key`](Self::process_key),
+/// [`set_cursor`](Self::set_cursor), and [`add_scroll`](Self::add_scroll) (or
+/// drive the keyboard core directly with [`apply`](Self::apply)), read it with
+/// [`is_held`](Self::is_held) / [`just_pressed`](Self::just_pressed) /
+/// [`cursor`](Self::cursor) / [`scroll`](Self::scroll), then call
+/// [`end_frame`](Self::end_frame) once per frame to age out the per-frame edges
+/// (the "just pressed" set and the scroll accumulator).
 #[derive(Debug, Default)]
 pub struct InputState {
     /// Keys currently down.
@@ -108,6 +118,11 @@ pub struct InputState {
     /// Keys that transitioned from up to down since the last
     /// [`end_frame`](Self::end_frame).
     just_pressed: HashSet<Key>,
+    /// Last known cursor position in physical pixels, or `None` until the mouse
+    /// has moved over the window at least once.
+    cursor: Option<(f32, f32)>,
+    /// Scroll accumulated since the last [`end_frame`](Self::end_frame).
+    scroll: f32,
 }
 
 impl InputState {
@@ -159,12 +174,44 @@ impl InputState {
         self.just_pressed.contains(&key)
     }
 
-    /// Clears the "just pressed" edge set, leaving held keys untouched.
+    /// Records the last known cursor position, in physical pixels.
+    ///
+    /// Fed from `winit`'s `CursorMoved` event (the sample passes
+    /// `position.x as f32, position.y as f32`). Purely stored — this module
+    /// attaches no meaning to the coordinates.
+    pub fn set_cursor(&mut self, x: f32, y: f32) {
+        self.cursor = Some((x, y));
+    }
+
+    /// Returns the last known cursor position in physical pixels, or `None` if
+    /// the mouse has not yet moved over the window.
+    pub fn cursor(&self) -> Option<(f32, f32)> {
+        self.cursor
+    }
+
+    /// Accumulates scroll `delta` into the running per-frame total.
+    ///
+    /// The sample reduces `winit`'s `MouseScrollDelta` (either `LineDelta(_, y)`
+    /// or `PixelDelta(p)`) to a single scalar before calling this, so multiple
+    /// wheel events within a frame sum together.
+    pub fn add_scroll(&mut self, delta: f32) {
+        self.scroll += delta;
+    }
+
+    /// Returns the scroll accumulated since the last
+    /// [`end_frame`](Self::end_frame) — a per-frame edge, not a running level.
+    pub fn scroll(&self) -> f32 {
+        self.scroll
+    }
+
+    /// Clears the per-frame edges: the "just pressed" set and the scroll
+    /// accumulator. Held keys and the cursor position are left untouched.
     ///
     /// Call once per frame, after the frame has finished reading input, so the
     /// next frame's [`just_pressed`](Self::just_pressed) reflects only new
-    /// presses.
+    /// presses and [`scroll`](Self::scroll) only new scrolling.
     pub fn end_frame(&mut self) {
         self.just_pressed.clear();
+        self.scroll = 0.0;
     }
 }

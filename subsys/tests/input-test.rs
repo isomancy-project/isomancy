@@ -82,6 +82,37 @@ fn release_clears_held() {
 }
 
 #[test]
+fn cursor_starts_none_and_records_last_position() {
+    let mut input = InputState::new();
+    assert_eq!(input.cursor(), None, "no position until the mouse moves");
+
+    input.set_cursor(12.5, 34.0);
+    assert_eq!(input.cursor(), Some((12.5, 34.0)));
+
+    input.set_cursor(100.0, 200.0);
+    assert_eq!(input.cursor(), Some((100.0, 200.0)), "keeps the latest");
+}
+
+#[test]
+fn scroll_accumulates_and_end_frame_resets_it() {
+    let mut input = InputState::new();
+    assert_eq!(input.scroll(), 0.0, "no scroll on a fresh state");
+
+    input.add_scroll(1.5);
+    input.add_scroll(-0.5);
+    assert_eq!(input.scroll(), 1.0, "deltas sum within a frame");
+
+    input.set_cursor(7.0, 8.0);
+    input.end_frame();
+    assert_eq!(input.scroll(), 0.0, "end_frame zeroes the accumulator");
+    assert_eq!(
+        input.cursor(),
+        Some((7.0, 8.0)),
+        "cursor persists across the frame boundary"
+    );
+}
+
+#[test]
 fn keys_are_tracked_independently() {
     let mut input = InputState::new();
     input.apply(Key::Left, true);
