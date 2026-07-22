@@ -10,7 +10,7 @@
 //! [`Camera::grid_to_clip`] takes a 3D `(x, y, h)` point. Free rotation is still
 //! deferred (RN1); only the fixed iso tilt is baked in.
 
-use glam::{Mat4, Vec2, Vec4};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 
 /// Grid units spanned by the viewport's height at `zoom == 1.0`. Larger shows
 /// more of the map; zoom scales it.
@@ -24,6 +24,18 @@ const ISO_GROUND: f32 = 0.577_350_3;
 /// On-screen rise per unit of hex height — `cos(35.264°) = √(2/3)`, the
 /// isometric complement of [`ISO_GROUND`] so height reads as true "up".
 const ISO_HEIGHT: f32 = 0.816_496_6;
+
+/// Project a grid point `(x, y, h)` to its isometric **screen offset**, with no
+/// pan or zoom applied.
+///
+/// The depth axis (grid Y) is foreshortened by [`ISO_GROUND`] and height rises
+/// by [`ISO_HEIGHT`], exactly as [`Camera::grid_to_clip`] does — this is the
+/// same iso tilt without the view transform, so relative comparisons (e.g. does
+/// a tile visually overlap an actor) can be made in screen space without
+/// re-deriving the constants elsewhere.
+pub(crate) fn iso_screen(grid: Vec3) -> Vec2 {
+    Vec2::new(grid.x, grid.y * ISO_GROUND + grid.z * ISO_HEIGHT)
+}
 
 /// A pan/zoom orthographic camera over grid space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,6 +65,15 @@ impl Camera {
     /// Shift the view by `delta` grid units (e.g. from drag or arrow keys).
     pub fn pan(&mut self, delta: Vec2) {
         self.center += delta;
+    }
+
+    /// Center the view on `center` grid units — the follow-a-target primitive.
+    ///
+    /// Snaps the camera so `center` sits at the middle of the window; drive it
+    /// each frame with a moving actor's position (or a smoothed version) to make
+    /// the camera track that actor.
+    pub fn look_at(&mut self, center: Vec2) {
+        self.center = center;
     }
 
     /// Multiply the current zoom, clamped to a sane range so the view can't

@@ -671,6 +671,7 @@ name = "isomancy-subsys"
 version = "0.1.0"
 dependencies = [
  "image",
+ "winit",
 ]
 
 [[package]]

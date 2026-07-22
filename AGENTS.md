@@ -43,33 +43,54 @@ exist yet:
   consumer needs them — C2). API + rationale: [core.md](docs/crates/core.md);
   tests in `core/tests/ecs-test.rs`.
 - `isomancy-subsys` (at `subsys/`, layer 1, facade `isomancy::subsys`) is
-  **started** — its first module, `assets`, was built to unblock the renderer.
-  One job so far: `Image`, a decoded CPU-side RGBA8 image (`load` PNG from disk,
-  `from_rgba8`, accessors) plus `AssetError`. Deliberately **no `wgpu`** — it
-  hands the renderer plain pixels to upload. Atlases (R3) and level loading
-  (R13) come later. Charter: [assets.md](docs/crates/assets.md); tests in
-  `subsys/tests/image-test.rs`.
+  **started** — two modules so far, both **green**:
+  - `assets` was built to unblock the renderer. One job: `Image`, a decoded
+    CPU-side RGBA8 image (`load` PNG from disk, `from_rgba8`, accessors) plus
+    `AssetError`. Deliberately **no `wgpu`** — it hands the renderer plain pixels
+    to upload. Atlases (R3) and level loading (R13) come later. Charter:
+    [assets.md](docs/crates/assets.md); tests in `subsys/tests/image-test.rs`.
+  - `input` (M4) turns `winit` keyboard events into queryable state: a small
+    engine-owned `Key` vocabulary, `map_keycode` (pure `KeyCode` → `Key`), and an
+    `InputState` with a testable `apply` core, a thin `process_key` `winit`
+    adapter, and `is_held`/`just_pressed`/`end_frame`. Deliberately **pure state
+    — no `glam`, no key→motion mapping** (that stays in `sample`, mirroring how
+    `assets` stays free of `wgpu`). Charter: [input.md](docs/crates/input.md);
+    tests in `subsys/tests/input-test.rs`.
 - `isomancy-renderer` (at `render/`, layer 2, facade `isomancy::render`) is
-  **through M3 and green** — the `wgpu` renderer, the only crate that speaks GPU.
+  **through M4 and green** — the `wgpu` renderer, the only crate that speaks GPU.
   **M1** builds the `wgpu` stack and clears the frame; **M3** reads the ECS
   `World` and draws its tiles (entities with a `Sprite` + `IHex`) as one
   **instanced**, **painter's-sorted** (back-to-front, by grid Y then height `h`)
   hex tilemap, viewed through a pan/zoom `Camera` with a fixed **true isometric**
   tilt (`≈ 35.264°`; ground foreshortened, height risen separately). M2's
-  single-sprite path was subsumed by the tilemap. Modules: `renderer` (GPU core
-  and frame loop), `camera`, and `tilemap` (owns the pipeline). API:
+  single-sprite path was subsumed by the tilemap. **M4** adds moving actors:
+  a `Sprite` entity is positioned by its `FHex` if it has one (an actor),
+  else its `IHex` (a fixed tile) — one draw path. `Camera::look_at` lets the
+  view follow an actor, and a per-actor `Visibility` policy
+  (`Always`/`Occludable`/`Hidden`, default `Occludable`) drives an **X-ray
+  cutout**: raised tiles (`h > 0`) drawn in front of an `Always` actor and
+  overlapping it on screen fade their tint alpha to `OCCLUSION_ALPHA` (all
+  CPU-side instance assembly — no pipeline/shader change). Modules: `renderer`
+  (GPU core and frame loop), `camera`, and `tilemap` (owns the pipeline). API:
   `Renderer::new(window, tile_texture)`, `resize`, `render(&World, &Camera)`;
-  exports `Renderer`, `Camera`, `Sprite`, `RendererError`. Depends on `core`,
-  `subsys`, `wgpu`/`winit`, and `glam`. Charter + milestone map:
+  exports `Renderer`, `Camera`, `Sprite`, `Visibility`, `RendererError`. Depends
+  on `core`, `subsys`, `wgpu`/`winit`, and `glam`. Charter + milestone map:
   [render.md](docs/crates/render.md).
-- `sample` (at `sample/`, layer 3, the demo binary) is **through M3 and green** —
+- `sample` (at `sample/`, layer 3, the demo binary) is **through M4 and green** —
   the composition root. It owns the `winit` event loop and window, builds the
   scene as `World` entities (a hexagonal patch of tiles: each with an `IHex`
-  position and a `Sprite` tint, plus a raised central cluster), generates the
-  hex tile texture via `assets::Image`, and each frame hands the `World` and
-  `Camera` to the renderer. Arrow keys pan; `+`/`-` zoom. Reaches the engine only
-  through the `isomancy` facade; never names `wgpu`. Run with
-  `cargo run -p sample`.
+  position and a `Sprite` tint, plus a raised central cluster), and generates the
+  hex tile texture via `assets::Image`. **M4** adds a movable `Player` (a marker
+  plus a continuous grid-space `Vec2`), drawn as a raised `Sprite` + `FHex` with
+  `Visibility::Always`, and a stationary `Occludable` NPC behind the cluster as a
+  contrast (it hides while the player X-rays through). The loop now runs on
+  `ControlFlow::Poll` (continuous redraw via `about_to_wait`); each frame it
+  ticks the `Clock`, builds a normalized grid-space direction from held W/A/S/D +
+  arrows, integrates `player_pos += dir * SPEED * dt`, rewrites the player's
+  `FHex`, calls `Camera::look_at(player_pos)`, renders, then `InputState::
+  end_frame()`. `+`/`-` still zoom. The frame flow is now
+  `input → game-rules(move) → render`. Reaches the engine only through the
+  `isomancy` facade; never names `wgpu`. Run with `cargo run -p sample`.
 - The root `Cargo.toml` lists `members = ["core", "subsys", "render", "sample"]`
   (more added just-in-time) and pins shared deps (`glam`, `num-traits`, `image`,
   `wgpu`, `winit`, `pollster`, `bytemuck`) in `[workspace.dependencies]`; crates
@@ -150,8 +171,8 @@ diagram is in [docs/architecture.md](docs/architecture.md#how-a-frame-flows-v1).
   reusable `app`/`runtime` crate is deliberately deferred — see architecture A1.)
 - **Per-crate design notes** live in [docs/crates/](docs/crates/) (a "charter" is
   a half-page design note, not a PRD). Update a crate's charter as its consumers
-  reveal what they actually need. Charters exist for `core`, `assets`, and
-  `render`; add one per crate as it is built.
+  reveal what they actually need. Charters exist for `core`, `assets`, `input`,
+  and `render`; add one per crate as it is built.
 
 ## Open decisions not yet made (don't silently pick one)
 

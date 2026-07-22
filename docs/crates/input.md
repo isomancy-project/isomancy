@@ -1,0 +1,106 @@
+# Charter — the `input` subsystem (`isomancy::subsys::input`)
+
+**Status:** Draft · **Date:** 2026-07-22 · Part of [architecture.md](../architecture.md)
+
+> A crate charter is a half-page design note, **not** a PRD. It captures a
+> crate's one job, its public surface, its dependency rules, and what's out of
+> scope. It is expected to evolve as the crate is built and its consumers reveal
+> what they actually need.
+
+**Layout.** `input` is a module of the layer-1 crate `isomancy-subsys` (at
+`subsys/`, module `subsys/src/input/`), re-exported by the facade as
+`isomancy::subsys::input`; its integration tests name the crate `isomancy_subsys`.
+As a layer-1 subsystem it may depend on `core` and nothing else internal, and
+nothing sideways (layout and rules:
+[architecture.md](../architecture.md#the-workspace)).
+
+## Responsibility (the one job)
+
+`input` turns **`winit` keyboard events into queryable state** — the boundary
+between `winit`'s event stream and the rest of the engine. It is built
+just-in-time: the first consumer is milestone 4 ("input + movement"), which needs
+to know, each frame, *which keys are held* (to move a character) and *which were
+just pressed* (edge actions). So today the module answers exactly those two
+questions and no more.
+
+The load-bearing design line, mirroring `assets`: **`input` is pure state — it
+never touches `glam` and never maps a key to a motion.** It records which of the
+engine's own [`Key`]s are down; deciding that `W` means "north-west" or that
+`Plus` zooms is game *meaning*, and that lives in `sample`. This keeps the
+`sample → input → core` direction acyclic and leaves the game free to rebind keys
+to actions without the subsystem having an opinion.
+
+## The `Key` boundary (and why)
+
+`winit`'s `KeyCode` enum is large and `winit`-specific. `input` re-expresses only
+the handful of keys the engine cares about as a small engine-owned enum, `Key`
+(`Up`/`Down`/`Left`/`Right`, `W`/`A`/`S`/`D`, `Plus`/`Minus`). Game and renderer
+code match on `Key`, never on `KeyCode`, so `winit`'s vocabulary stops at this
+module — the same containment `assets` gives `wgpu`. Grow `Key` as consumers ask
+for more keys.
+
+## Why the logic is split (testability)
+
+`winit`'s `KeyEvent` is `#[non_exhaustive]` and cannot be constructed in a test,
+so the `winit`-facing surface is kept as thin as possible and the real logic is
+factored into two pure, unit-testable pieces:
+
+- `map_keycode(KeyCode) -> Option<Key>` — a pure lookup (`KeyCode` variants *are*
+  constructible in tests), returning `None` for keys the engine ignores.
+- `InputState::apply(key, pressed)` — the pure state transition: a press marks
+  the key held and, if newly down, records it in the "just pressed" edge set; a
+  release clears it.
+- `InputState::process_key(&KeyEvent)` — the only `winit`-shaped method: it
+  unwraps the physical key, runs it through `map_keycode`, and forwards to
+  `apply`. It carries no logic worth testing, which is the point — everything
+  testable sits below it.
+
+`is_held` / `just_pressed` read the state; `end_frame` (called once per frame,
+after reading) ages out the "just pressed" set so it means *newly pressed this
+frame*.
+
+## Explicitly NOT `input`'s job
+
+- **No motion / no `glam`** — it does not turn keys into vectors, camera moves,
+  or actions. Key→meaning mapping lives in `sample`.
+- **No windowing or event loop** — it consumes `winit` *events* handed to it;
+  `sample` owns the loop and the `Window` (architecture rule 5).
+- **No game rules** — it reports device state, not what the game does with it.
+
+## Public API surface (sketch — will evolve)
+
+- `Key` — the engine's small keyboard vocabulary (see above).
+- `map_keycode(code) -> Option<Key>` — pure `KeyCode` → `Key` lookup.
+- `InputState` — `new()`; `apply(key, pressed)` (testable core);
+  `process_key(&KeyEvent)` (thin `winit` adapter); `is_held(key)`;
+  `just_pressed(key)`; `end_frame()`.
+
+## Dependencies
+
+- **Internal:** *none yet.* Pure keyboard state needs nothing from `core`. Add
+  `isomancy-core` the moment a real consumer appears (e.g. mapping input onto
+  `core` math or component types), not before.
+- **External (v1):** `winit`, pinned in `[workspace.dependencies]` — the module
+  names `winit`'s `KeyCode`/`KeyEvent`/`ElementState` types only, and never opens
+  a window. (The architecture table sanctions `winit` as `input`'s external dep.)
+
+## Out of scope (v1)
+
+- **Mouse** — cursor position, buttons, tile picking (screen↔world). Deferred
+  until a consumer needs it; picking may pull a minimal transform into `core`
+  (see render RN1). Keyboard is enough to move the M4 character.
+- **Gamepad / other devices**, and **text / IME input**.
+- **Rebindable bindings / action maps** — `Key`→action is the game's concern for
+  now; a reusable binding layer waits for a real reuse story.
+- **`just_pressed` release edges** (a `just_released`) and repeat handling — add
+  when a consumer needs them.
+
+## Open questions (`input`-specific)
+
+- **IN1 — Where does key→action mapping live?** Today in `sample`, inline. If a
+  second consumer or a config-driven rebinding need appears, a small action-map
+  layer could live here (still `glam`-free) or in `sample`; decide when the need
+  is real, per "let the consumer drive the API."
+- **IN2 — Mouse & tile picking.** When added, screen→world picking needs a
+  transform the `Camera` currently owns in `render`; coordinate with render RN1
+  on whether a minimal transform moves down to `core`.

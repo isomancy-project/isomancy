@@ -1,20 +1,29 @@
-//! The tilemap draw path: a hex grid of tiles read from the ECS `World`.
+//! The tilemap draw path: a hex grid of tiles (and actors) read from the `World`.
 //!
-//! This is the sprite pipeline grown up (M2 → M3). It still owns its GPU
+//! This is the sprite pipeline grown up (M2 → M4). It still owns its GPU
 //! resources by value (pipeline, buffers, bind groups), but now draws **many**
-//! tiles in one instanced call: a unit quad per vertex, and per-instance
-//! `(grid center, tint)`. Tiles come from the `World` — every entity with a
-//! [`Sprite`] and an `IHex` position is a tile — projected through `core::math`,
-//! then **painter's-sorted on the CPU** (back-to-front) so nearer/higher tiles
-//! overdraw farther ones (resolves RN2 for M3; no depth buffer, which keeps
-//! alpha blending correct).
+//! quads in one instanced call: a unit quad per vertex, and per-instance
+//! `(grid center, tint)`. Drawables come from the `World` — every entity with a
+//! [`Sprite`] is one, positioned by an **`IHex`** if it is a fixed **tile** or an
+//! **`FHex`** if it is a smoothly-moving **actor** (M4). Both project through the
+//! same `core::math` path and share one **painter's-sort on the CPU**
+//! (back-to-front) so nearer/higher quads overdraw farther ones — a fractional
+//! actor lands at the correct depth for free (resolves RN2; no depth buffer,
+//! which keeps alpha blending correct).
+//!
+//! A per-actor [`Visibility`] policy then shapes how an actor reads against tiles
+//! in front of it: [`Visibility::Always`] actors fade the raised tiles that would
+//! hide them into a translucent **X-ray cutout**, [`Visibility::Occludable`] ones
+//! just let painter order hide them, and [`Visibility::Hidden`] ones are skipped.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec3};
 use isomancy_core::ecs::World;
-use isomancy_core::math::IHex;
+use isomancy_core::math::{FHex, IHex};
 use isomancy_subsys::assets::Image;
 use wgpu::util::DeviceExt;
+
+use crate::camera::iso_screen;
 
 /// Half-size of a tile quad, in grid units. Slightly over half a hex step so the
 /// diamond/hex tile art tessellates with a little overlap.
@@ -47,6 +56,26 @@ impl Sprite {
         Self { tint }
     }
 }
+
+/// Per-actor policy governing how an actor is drawn against occluders.
+///
+/// Attach it to an actor entity (one with an `FHex` position) to override the
+/// default. An entity with no `Visibility` component is treated as
+/// [`Visibility::Occludable`]. It has no effect on plain tiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Visibility {
+    /// Always drawn; raised tiles in front of it fade so it shows through (X-ray).
+    Always,
+    /// Drawn normally; a raised tile in front simply hides it. (Default.)
+    Occludable,
+    /// Not drawn this frame at all.
+    Hidden,
+}
+
+/// Alpha multiplier applied to a raised tile that occludes an
+/// [`Visibility::Always`] actor, turning the occluder into a translucent X-ray
+/// cutout the actor shows through.
+const OCCLUSION_ALPHA: f32 = 0.35;
 
 /// One corner of the unit tile quad: grid-space offset from the tile center.
 #[repr(C)]
@@ -221,30 +250,148 @@ impl TilemapPipeline {
     }
 }
 
-/// Gather all `(Sprite, IHex)` tiles from `world` into painter's-sorted
-/// instances (back-to-front: higher-on-screen rows first, and within a cell a
-/// taller tile last so it overdraws the ones behind it).
+/// One drawable placed for a frame: its painter-sort keys, the metadata the
+/// X-ray cutout needs, and the GPU instance to emit.
+struct Placed {
+    /// Grid Y used as the primary (depth) painter-sort key.
+    sort_y: f32,
+    /// Height, used as the tie-break sort key and to spot raised tiles.
+    sort_h: f32,
+    /// `true` for an actor (positioned by `FHex`), `false` for a fixed tile.
+    is_actor: bool,
+    /// `true` when this is an actor with [`Visibility::Always`] — the only kind
+    /// that triggers the X-ray cutout.
+    xray: bool,
+    /// Isometric screen offset of the grid point (no pan/zoom); the cutout
+    /// compares these to decide visual overlap.
+    screen: Vec2,
+    /// The GPU instance emitted for this drawable.
+    instance: Instance,
+}
+
+/// Gather every drawable in `world`, order it in a two-layer height-aware
+/// painter's sort, then apply the X-ray cutout, yielding the instances to upload.
+///
+/// A [`Sprite`] entity is a **tile** if positioned by an `IHex`, or an **actor**
+/// if positioned by an `FHex` (checked first, so an actor's fractional position
+/// wins). Drawables split into two layers: **layer 0**, the flat ground
+/// (non-actor tiles at `h == 0`), is drawn first; **layer 1**, actors (any
+/// height) and raised tiles (`h > 0`), is drawn on top. Within that split the
+/// sort is back-to-front — larger grid Y (up/back) first, and within a cell a
+/// taller quad last so it overdraws the ones behind it — which also gives a
+/// fractional actor correct depth.
+///
+/// The two layers keep flat ground from ever occluding a standee (a nearer flat
+/// tile is layer 0, so it is always drawn *before* the actor and cannot slice
+/// it), while raised terrain still can: a raised tile nearer than an actor is
+/// layer 1 and, being drawn after it, occludes it — then [`apply_occlusion`]
+/// X-ray-ghosts that occluder for [`Visibility::Always`] actors. A raised tile
+/// *behind* the actor sorts before it by grid Y, so the actor draws on top.
+/// Entities with [`Visibility::Hidden`] are dropped.
 fn collect_instances(world: &World) -> Vec<Instance> {
-    let mut placed: Vec<(f32, f32, Instance)> = Vec::new();
+    let mut placed = gather_drawables(world);
+    // Two layers, then back-to-front within them: flat ground (layer 0) first so
+    // it never slices a standee; actors + raised tiles (layer 1) on top, larger
+    // grid Y drawn first, ties broken so a taller quad (`h`) is drawn later.
+    placed.sort_by(|a, b| {
+        layer(a)
+            .cmp(&layer(b))
+            .then_with(|| b.sort_y.total_cmp(&a.sort_y))
+            .then_with(|| a.sort_h.total_cmp(&b.sort_h))
+    });
+    // Occlusion needs the final back-to-front order above: within layer 1 a
+    // raised tile in front of an `Always` actor still lands after it (both layer
+    // 1, sorted by grid Y), so it is faded into the X-ray cutout.
+    apply_occlusion(&mut placed);
+    placed.into_iter().map(|p| p.instance).collect()
+}
+
+/// The painter's-sort layer of a drawable: `0` for flat ground (a non-actor tile
+/// at `h == 0`), `1` for everything raised off it (actors and `h > 0` tiles).
+fn layer(p: &Placed) -> u8 {
+    if p.is_actor || p.sort_h > 0.0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Turn every drawable `Sprite` entity in `world` into a [`Placed`], skipping
+/// [`Visibility::Hidden`] ones and any `Sprite` with no `IHex`/`FHex` position.
+fn gather_drawables(world: &World) -> Vec<Placed> {
+    let mut placed = Vec::new();
     for (entity, sprite) in world.query::<Sprite>() {
-        let Some(hex) = world.get::<IHex>(entity) else {
+        let visibility = world
+            .get::<Visibility>(entity)
+            .copied()
+            .unwrap_or(Visibility::Occludable);
+        if visibility == Visibility::Hidden {
+            continue;
+        }
+        let Some((hex, is_actor)) = position_of(world, entity) else {
             continue;
         };
-        let base = hex.to_fhex().to_vec2(TILE_SCALE);
-        let height = hex.h() as f32;
-        let instance = Instance {
-            center: [base.x, base.y, height],
-            tint: sprite.tint,
-        };
-        placed.push((base.y, height, instance));
+        let base = hex.to_vec2(TILE_SCALE);
+        let height = hex.h();
+        placed.push(Placed {
+            sort_y: base.y,
+            sort_h: height,
+            is_actor,
+            xray: is_actor && visibility == Visibility::Always,
+            screen: iso_screen(Vec3::new(base.x, base.y, height)),
+            instance: Instance {
+                center: [base.x, base.y, height],
+                tint: sprite.tint,
+            },
+        });
     }
-    // Back-to-front: larger grid Y (up/back) drawn first; ties broken so a
-    // taller tile (`h`) is drawn later and overdraws its neighbors.
-    placed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
     placed
-        .into_iter()
-        .map(|(_, _, instance)| instance)
-        .collect()
+}
+
+/// The drawable's grid position and whether it is an actor: an `FHex` (actor,
+/// used directly) takes precedence, else an `IHex` (tile, widened to `FHex`),
+/// else `None` for a `Sprite` with no position.
+fn position_of(world: &World, entity: isomancy_core::ecs::Entity) -> Option<(FHex, bool)> {
+    if let Some(fhex) = world.get::<FHex>(entity) {
+        return Some((*fhex, true));
+    }
+    world
+        .get::<IHex>(entity)
+        .map(|ihex| (ihex.to_fhex(), false))
+}
+
+/// Fade the raised tiles that occlude any [`Visibility::Always`] actor into a
+/// translucent cutout, so the actor reads through them (X-ray).
+///
+/// `placed` must already be in back-to-front painter order. For each `Always`
+/// actor, a tile is faded when it is raised (`h > 0`), drawn **after** the actor
+/// (nearer — a later index), and its iso-screen point sits within ~[`TILE_HALF`]
+/// of the actor's in both axes. Each tile fades at most once even when it
+/// occludes several actors, so the alpha never stacks below [`OCCLUSION_ALPHA`].
+fn apply_occlusion(placed: &mut [Placed]) {
+    let mut faded = vec![false; placed.len()];
+    for ai in 0..placed.len() {
+        if !placed[ai].xray {
+            continue;
+        }
+        let actor_screen = placed[ai].screen;
+        for ti in (ai + 1)..placed.len() {
+            if faded[ti] || placed[ti].is_actor || placed[ti].sort_h <= 0.0 {
+                continue;
+            }
+            if overlaps(actor_screen, placed[ti].screen) {
+                placed[ti].instance.tint[3] *= OCCLUSION_ALPHA;
+                faded[ti] = true;
+            }
+        }
+    }
+}
+
+/// Whether a tile's iso-screen point lies within ~[`TILE_HALF`] of an actor's in
+/// both axes — the test for "this raised tile visually covers the actor".
+fn overlaps(actor_screen: Vec2, tile_screen: Vec2) -> bool {
+    let d = (tile_screen - actor_screen).abs();
+    d.x <= TILE_HALF && d.y <= TILE_HALF
 }
 
 /// The camera uniform's bind group (group 0), visible to the vertex stage.

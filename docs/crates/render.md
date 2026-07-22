@@ -34,8 +34,14 @@ Its scope grows with the milestones:
   painter's-sorted on the CPU (back-to-front, by grid Y then height `h`) so
   nearer/higher tiles overdraw farther ones. Viewed through a pan/zoom
   [`Camera`]. Height `h` gives the 2.5D lift.
-- **M4+ (later):** input-driven movement, then a texture atlas / real tile art,
-  richer scenes — see *Out of scope* below.
+- **M4 — input-driven movement:** draw moving **actors** on top of the tilemap.
+  A `Sprite` entity is positioned by its `FHex` if it has one (an actor, used
+  directly), else its `IHex` (a fixed tile) — one draw path, painter sort
+  unchanged. [`Camera::look_at`] makes the view follow an actor. A per-actor
+  [`Visibility`] policy drives an **X-ray cutout** so an actor is never lost
+  behind terrain (see *Public API surface* below).
+- **M5+ (later):** a texture atlas / real tile art, richer scenes — see *Out of
+  scope* below.
 
 The load-bearing design line, mirroring `assets`: **only `render` speaks
 `wgpu`.** `core` gives it math/ECS types, `assets` gives it plain pixels; the
@@ -75,12 +81,23 @@ baked in; `grid_to_clip(size)` builds the `Mat4` the shader uses. The tilt is th
 `arctan(√2/2) ≈ 35.264°` camera elevation: the ground (grid Y) foreshortens by
 `sin θ = 1/√3`, height rises by `cos θ = √(2/3)`. Because those differ, the matrix
 maps a 3D `(x, y, h)` point (height in `z`), so height is *not* squashed with the
-ground. Free rotation is still deferred (see RN1).
+ground. `look_at(center)` (M4) re-centres the view on a grid-space point so the
+camera can follow an actor; `pan`/`zoom_by` are unchanged. Free rotation is still
+deferred (see RN1).
 
-**`Sprite`** — the per-tile appearance **component** `sample` attaches to
-entities. For M3 it is a `tint` over the shared tile texture; a texture/atlas
-handle joins it with R3. An entity's `IHex` is its position component (read
-directly — no `core` wrapper type yet).
+**`Sprite`** — the appearance **component** `sample` attaches to entities. For M3
+it is a `tint` over the shared tile texture; a texture/atlas handle joins it with
+R3. Position is read from the entity's own `core` coordinate (no `render` wrapper
+type): an `FHex` marks a smoothly-moving **actor** (checked first, so a fractional
+position wins), else an `IHex` marks a fixed **tile** (M4).
+
+**`Visibility`** (M4) — a per-**actor** occlusion policy component. `Always` keeps
+the actor readable through terrain: raised tiles (`h > 0`) drawn in front of it
+and overlapping its iso-screen point (within `TILE_HALF`) have their tint alpha
+multiplied by `OCCLUSION_ALPHA` (`0.35`), an **X-ray cutout**. `Occludable` (the
+default when the component is absent) just lets painter order hide it; `Hidden`
+skips the entity. It has no effect on plain tiles. The cutout is pure CPU-side
+instance assembly — no depth buffer, pipeline, or shader change.
 
 **`RendererError`** — one variant per fallible `wgpu` step: init
 (`CreateSurface`, `RequestAdapter`, `RequestDevice`, `NoSurfaceConfig`) plus
@@ -111,8 +128,10 @@ composes them.
 - Texture upload from `assets::Image` (M2, now the shared tile texture).
 - A pan/zoom `Camera` and the iso/2.5D **hex tilemap** read from the `World`,
   instanced, with painter's **depth sorting** (M3, PRD R4–R8). ✅
-- Next: draw moving entities/units on top of the tilemap (M4), then a texture
-  atlas for varied tile/entity art (R3).
+- Moving **actors** (`FHex`-positioned sprites) drawn over the tilemap, a
+  follow `Camera::look_at`, and the `Visibility` X-ray occlusion cutout
+  (M4, PRD R2/R10). ✅
+- Next: a texture atlas for varied tile/actor art (R3).
 
 ## Out of scope (v1)
 

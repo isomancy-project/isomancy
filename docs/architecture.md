@@ -76,7 +76,7 @@ Package names carry the `isomancy-` prefix; the facade re-exports each under a
 short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer name.
 
 | Layer | Dir | Crate | May depend on (internal) | Key external deps |
-|------|-----|-------|--------------------------|-------------------|
+| ----- | --- | ----- | ------------------------ | ----------------- |
 | 0 — Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `glam`, `num-traits` (`serde` for component derives later) |
 | 1 — Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
 | 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit`, `glam` |
