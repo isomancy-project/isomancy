@@ -1,18 +1,25 @@
 //! The Isomancy demo game — layer 3, the composition root.
 //!
-//! For M4 the scene gains life: a player character glides across the hex field,
-//! the camera follows it, and a stationary NPC demonstrates the occlusion
-//! policy. It owns the `winit` event loop and window (architecture rule 5),
-//! builds the scene as entities in the `core` `World` (tiles carry an `IHex`
-//! position and a [`Sprite`](isomancy::render::Sprite) tint; actors carry an
-//! `FHex` position instead), and each frame steps the game then hands the
-//! `World` plus a [`Camera`](isomancy::render::Camera) to the renderer.
+//! For M4 the scene becomes a small 3D world of flat-shaded meshes: a hex-slab
+//! terrain patch with a raised central cluster, a few free-standing shapes (a
+//! house, a cylinder, a sphere), a player [`Prism`](isomancy::render::ShapeKind)
+//! that glides across the field under a mouse-aimed [`Marker`], a stationary NPC
+//! that demonstrates honest occlusion, and a following pan/zoom camera. It owns
+//! the `winit` event loop and window (architecture rule 5), builds the scene as
+//! entities in the `core` `World` (tiles carry an `IHex` position and a
+//! [`Shape`](isomancy::render::Shape); actors carry an `FHex` position instead),
+//! and each frame steps the game then hands the `World` plus a
+//! [`Camera`](isomancy::render::Camera) to the renderer.
 //!
 //! Controls: **WASD** or the **arrow keys** move the player (speed scaled by the
-//! frame delta, so diagonals aren't faster); `+`/`-` zoom. The player has
-//! [`Visibility::Always`], so raised tiles that would cover it fade to a
-//! translucent X-ray; the NPC is left [`Occludable`](isomancy::render::Visibility::Occludable),
+//! frame delta, so diagonals aren't faster); the **mouse** aims the player and
+//! its marker; the **wheel** zooms the camera, as do the `+`/`-` keys. The
+//! player has [`Visibility::Always`], so raised tiles that would cover it fade to
+//! a translucent ghost; the NPC is left [`Occludable`](isomancy::render::Visibility::Occludable),
 //! so the raised central cluster simply hides it — the contrast is the point.
+//!
+//! Objects and actors rest on the terrain surface automatically (the renderer
+//! lifts each by its hex height `h`), so everything on flat ground uses `h = 0`.
 //!
 //! Everything reaches the engine through the `isomancy` facade; nothing here
 //! names `wgpu` — the renderer keeps GPU types behind its own API.
@@ -22,11 +29,10 @@ use std::sync::Arc;
 use isomancy::core::ecs::{Entity, World};
 use isomancy::core::math::{FHex, IHex, Vec2};
 use isomancy::core::time::Clock;
-use isomancy::render::{Camera, Renderer, RendererError, Sprite, Visibility};
-use isomancy::subsys::assets::Image;
+use isomancy::render::{Camera, Facing, Renderer, RendererError, Shape, ShapeKind, Visibility};
 use isomancy::subsys::input::{InputState, Key};
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -36,13 +42,17 @@ const MAP_RADIUS: i32 = 6;
 /// How fast the player moves, in grid units per second.
 const SPEED: f32 = 4.0;
 
-/// Height lift applied to an actor's `FHex` so its sprite draws above the flat
-/// tile it stands on (in the same height units as the tiles' integer `h`).
-const ACTOR_LIFT: f32 = 0.4;
-
 /// Per-frame zoom multiplier while `+` / `-` is held (its reciprocal zooms out).
 /// A gentle factor makes held-key zoom feel smooth rather than jumpy.
 const ZOOM_STEP: f32 = 1.001;
+
+/// Zoom multiplier applied per wheel notch (its reciprocal per reverse notch);
+/// raised to the scroll amount so a fast flick zooms proportionally more.
+const ZOOM_PER_NOTCH: f32 = 1.1;
+
+/// Pixels of high-resolution (`PixelDelta`) scroll treated as one wheel notch,
+/// so trackpads and classic wheels feel roughly alike.
+const PIXELS_PER_LINE: f32 = 60.0;
 
 /// The player's starting grid-space position (the map origin).
 const PLAYER_START: Vec2 = Vec2::ZERO;
@@ -51,11 +61,26 @@ const PLAYER_START: Vec2 = Vec2::ZERO;
 /// raised central cluster sits between it and the viewer and hides it.
 const NPC_POS: Vec2 = Vec2::new(0.0, 3.0);
 
-/// The player's tint: a bright magenta that reads against the cool/gold tiles.
-const PLAYER_TINT: [f32; 4] = [1.0, 0.15, 0.85, 1.0];
+/// The player's color: a bright magenta that reads against the cool/gold tiles.
+const PLAYER_COLOR: [f32; 4] = [1.0, 0.15, 0.85, 1.0];
 
-/// The NPC's tint: a warm orange, distinct from both the player and the tiles.
-const NPC_TINT: [f32; 4] = [0.9, 0.35, 0.1, 1.0];
+/// The NPC's color: a warm orange, distinct from both the player and the tiles.
+const NPC_COLOR: [f32; 4] = [0.9, 0.35, 0.1, 1.0];
+
+/// The aim marker's color: a bright yellow gizmo that stands out on any tile.
+const MARKER_COLOR: [f32; 4] = [1.0, 0.95, 0.2, 1.0];
+
+/// The demo house's color: a deep terracotta red.
+const HOUSE_COLOR: [f32; 4] = [0.75, 0.20, 0.20, 1.0];
+
+/// The demo cylinder's color: a clear sky blue.
+const CYLINDER_COLOR: [f32; 4] = [0.30, 0.60, 0.85, 1.0];
+
+/// The demo sphere's color: a soft violet.
+const SPHERE_COLOR: [f32; 4] = [0.60, 0.30, 0.80, 1.0];
+
+/// The house's yaw, so its gable ridge faces the viewer at a pleasant angle.
+const HOUSE_YAW: f32 = std::f32::consts::FRAC_PI_4;
 
 fn main() {
     let event_loop = EventLoop::new().expect("create the winit event loop");
@@ -79,18 +104,24 @@ struct App {
     camera: Camera,
     input: InputState,
     clock: Clock,
-    /// The player entity, so its `FHex` can be rewritten each frame.
+    /// The player entity, so its `FHex` and `Facing` can be rewritten each frame.
     player: Entity,
+    /// The aim marker entity, kept at the player and rotated toward the cursor.
+    marker: Entity,
     /// The player's continuous grid-space position (the source of truth; the
     /// entity's `FHex` is derived from it each frame).
     player_pos: Vec2,
+    /// Last-known surface size in physical pixels, for cursor unprojection.
+    size: (u32, u32),
 }
 
 impl App {
     fn new() -> Self {
         let mut world = build_scene();
+        spawn_objects(&mut world);
         spawn_npc(&mut world);
         let player = spawn_player(&mut world, PLAYER_START);
+        let marker = spawn_marker(&mut world, PLAYER_START);
         Self {
             window: None,
             renderer: None,
@@ -99,7 +130,9 @@ impl App {
             input: InputState::new(),
             clock: Clock::new(),
             player,
+            marker,
             player_pos: PLAYER_START,
+            size: (1, 1),
         }
     }
 }
@@ -110,8 +143,8 @@ impl ApplicationHandler for App {
         if self.window.is_some() {
             return;
         }
-        let attributes =
-            Window::default_attributes().with_title("Isomancy — move with WASD / arrows");
+        let title = "Isomancy — WASD/arrows move, mouse aims, wheel zooms";
+        let attributes = Window::default_attributes().with_title(title);
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(err) => {
@@ -121,8 +154,9 @@ impl ApplicationHandler for App {
             }
         };
 
-        let tile = hex_tile_image();
-        match Renderer::new(window.clone(), &tile) {
+        let inner = window.inner_size();
+        self.size = (inner.width.max(1), inner.height.max(1));
+        match Renderer::new(window.clone()) {
             Ok(renderer) => {
                 self.renderer = Some(renderer);
                 self.window = Some(window);
@@ -138,11 +172,16 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
+                self.size = (size.width.max(1), size.height.max(1));
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(size.width, size.height);
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => self.input.process_key(&event),
+            WindowEvent::CursorMoved { position, .. } => {
+                self.input.set_cursor(position.x as f32, position.y as f32);
+            }
+            WindowEvent::MouseWheel { delta, .. } => self.input.add_scroll(scroll_scalar(delta)),
             WindowEvent::RedrawRequested => {
                 let dt = self.clock.tick().as_secs_f32();
                 self.step(dt);
@@ -174,13 +213,14 @@ impl App {
     }
 
     /// Advance the game by `dt` seconds: move the player, apply zoom, sync the
-    /// player entity's position, and re-center the camera on it.
+    /// player and marker positions, aim them at the cursor, and follow with the
+    /// camera.
     fn step(&mut self, dt: f32) {
         self.apply_movement(dt);
-        self.apply_zoom();
-        if let Some(fhex) = self.world.get_mut::<FHex>(self.player) {
-            *fhex = actor_fhex(self.player_pos);
-        }
+        self.apply_wheel_zoom();
+        self.apply_key_zoom();
+        self.sync_actor_positions();
+        self.aim_at_cursor();
         self.camera.look_at(self.player_pos);
     }
 
@@ -193,13 +233,52 @@ impl App {
         }
     }
 
+    /// Zoom by the accumulated wheel scroll this frame (nothing if it was zero).
+    fn apply_wheel_zoom(&mut self) {
+        let s = self.input.scroll();
+        if s != 0.0 {
+            self.camera.zoom_by(ZOOM_PER_NOTCH.powf(s));
+        }
+    }
+
     /// Zoom while `+` / `-` is held (a gentle per-frame factor feels smooth).
-    fn apply_zoom(&mut self) {
+    fn apply_key_zoom(&mut self) {
         if self.input.is_held(Key::Plus) {
             self.camera.zoom_by(ZOOM_STEP);
         }
         if self.input.is_held(Key::Minus) {
             self.camera.zoom_by(1.0 / ZOOM_STEP);
+        }
+    }
+
+    /// Copy the player's grid position onto the player and marker `FHex`es (the
+    /// marker rides along at the player's feet).
+    fn sync_actor_positions(&mut self) {
+        let fhex = actor_fhex(self.player_pos);
+        if let Some(pos) = self.world.get_mut::<FHex>(self.player) {
+            *pos = fhex;
+        }
+        if let Some(pos) = self.world.get_mut::<FHex>(self.marker) {
+            *pos = fhex;
+        }
+    }
+
+    /// Point the player and marker toward the ground under the cursor. No-op
+    /// until the cursor has been seen at least once.
+    fn aim_at_cursor(&mut self) {
+        let Some((cx, cy)) = self.input.cursor() else {
+            return;
+        };
+        let ground = self.camera.screen_to_ground(Vec2::new(cx, cy), self.size);
+        let yaw = (ground - self.player_pos).to_angle();
+        self.set_facing(self.player, yaw);
+        self.set_facing(self.marker, yaw);
+    }
+
+    /// Overwrite an entity's `Facing` yaw, if it has one.
+    fn set_facing(&mut self, entity: Entity, yaw: f32) {
+        if let Some(facing) = self.world.get_mut::<Facing>(entity) {
+            *facing = Facing(yaw);
         }
     }
 }
@@ -224,32 +303,93 @@ fn movement_dir(input: &InputState) -> Vec2 {
     dir
 }
 
-/// Build an actor's `FHex` from a grid-space position, lifted by [`ACTOR_LIFT`]
-/// so the sprite draws above its own flat tile.
+/// Reduce a `winit` scroll delta to one signed scalar in wheel-notch units.
+fn scroll_scalar(delta: MouseScrollDelta) -> f32 {
+    match delta {
+        MouseScrollDelta::LineDelta(_, y) => y,
+        MouseScrollDelta::PixelDelta(p) => p.y as f32 / PIXELS_PER_LINE,
+    }
+}
+
+/// Build an actor's `FHex` from a grid-space position, resting on flat ground
+/// (`h = 0`); the renderer lifts it onto whatever surface it stands on.
 ///
 /// `Vec2::ONE` is the hex scale — one hex step per grid unit — matching the
 /// renderer's tile scale, so the `Vec2 → FHex → Vec2` round-trip is identity.
 fn actor_fhex(pos: Vec2) -> FHex {
-    FHex::from_vec2(pos, Vec2::ONE) + FHex::new(0.0, 0.0, ACTOR_LIFT)
+    FHex::from_vec2(pos, Vec2::ONE)
 }
 
-/// Spawn the player: a bright, always-visible actor at `pos`.
+/// Spawn the player: a bright, always-visible, cursor-aimed prism at `pos`.
 fn spawn_player(world: &mut World, pos: Vec2) -> Entity {
     let entity = world.spawn();
     world.insert(entity, Player);
     world.insert(entity, actor_fhex(pos));
-    world.insert(entity, Sprite::new(PLAYER_TINT));
+    world.insert(entity, Shape::new(ShapeKind::Prism, PLAYER_COLOR));
     world.insert(entity, Visibility::Always);
+    world.insert(entity, Facing(0.0));
     entity
 }
 
-/// Spawn the stationary demo NPC: an `Occludable` actor placed on the far side
+/// Spawn the aim marker: a flat gizmo that tracks the player and points at the
+/// cursor each frame.
+fn spawn_marker(world: &mut World, pos: Vec2) -> Entity {
+    let entity = world.spawn();
+    world.insert(entity, actor_fhex(pos));
+    world.insert(entity, Shape::new(ShapeKind::Marker, MARKER_COLOR));
+    world.insert(entity, Facing(0.0));
+    entity
+}
+
+/// Spawn the stationary demo NPC: an `Occludable` prism placed on the far side
 /// of the raised central cluster, so the cluster hides it (the counterpoint to
-/// the player's X-ray). Occludable is the default, so no `Visibility` is added.
+/// the player's ghost). Occludable is the default, so no `Visibility` is added.
 fn spawn_npc(world: &mut World) {
     let entity = world.spawn();
     world.insert(entity, actor_fhex(NPC_POS));
-    world.insert(entity, Sprite::new(NPC_TINT));
+    world.insert(entity, Shape::new(ShapeKind::Prism, NPC_COLOR));
+}
+
+/// Scatter the free-standing demo shapes across the flat field (`h = 0`), spread
+/// around the mid-ring and clear of the raised central cluster so each reads.
+fn spawn_objects(world: &mut World) {
+    spawn_object(
+        world,
+        IHex::new(4, 0, 0),
+        ShapeKind::House,
+        HOUSE_COLOR,
+        Some(HOUSE_YAW),
+    );
+    spawn_object(
+        world,
+        IHex::new(-3, 4, 0),
+        ShapeKind::Cylinder,
+        CYLINDER_COLOR,
+        None,
+    );
+    spawn_object(
+        world,
+        IHex::new(0, -4, 0),
+        ShapeKind::Sphere,
+        SPHERE_COLOR,
+        None,
+    );
+}
+
+/// Spawn one free-standing shape at `hex`, optionally yawed by `facing`.
+fn spawn_object(
+    world: &mut World,
+    hex: IHex,
+    kind: ShapeKind,
+    color: [f32; 4],
+    facing: Option<f32>,
+) {
+    let entity = world.spawn();
+    world.insert(entity, hex);
+    world.insert(entity, Shape::new(kind, color));
+    if let Some(yaw) = facing {
+        world.insert(entity, Facing(yaw));
+    }
 }
 
 /// Build the demo scene: a hexagonal patch of tiles as `World` entities, with a
@@ -266,7 +406,10 @@ fn build_scene() -> World {
             let height = if raised { 3 } else { 0 };
             let entity = world.spawn();
             world.insert(entity, IHex::new(q, r, height));
-            world.insert(entity, Sprite::new(tile_tint(q, r, raised)));
+            world.insert(
+                entity,
+                Shape::new(ShapeKind::HexSlab, tile_tint(q, r, raised)),
+            );
         }
     }
     world
@@ -282,40 +425,5 @@ fn tile_tint(q: i32, r: i32, raised: bool) -> [f32; 4] {
         [0.30, 0.55, 0.38, 1.0]
     } else {
         [0.24, 0.44, 0.60, 1.0]
-    }
-}
-
-/// Generate the shared tile texture: a near-white pointy-top hexagon with a
-/// slightly darker rim (so tiles separate) and transparent corners, tinted
-/// per-tile by the shader.
-fn hex_tile_image() -> Image {
-    const SIZE: u32 = 128;
-    let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let [r, g, b, a] = hex_pixel(x, y, SIZE);
-            pixels.extend_from_slice(&[r, g, b, a]);
-        }
-    }
-    Image::from_rgba8(SIZE, SIZE, pixels).expect("128x128 RGBA8 has the right length")
-}
-
-/// One pixel of the hex tile: inside a pointy-top hexagon it is white (rim
-/// darkened), outside it is transparent.
-fn hex_pixel(x: u32, y: u32, size: u32) -> [u8; 4] {
-    // √3/2 — the pointy-top hexagon's inradius when its circumradius is 1.
-    const S: f32 = 0.866_025_4;
-    let half = size as f32 / 2.0;
-    let u = ((x as f32 + 0.5 - half) / half).abs();
-    let v = ((y as f32 + 0.5 - half) / half).abs();
-    // Two half-plane tests (mirrored into the first quadrant) cut the hexagon.
-    if u > S || 0.5 * u + S * v > S {
-        return [0, 0, 0, 0];
-    }
-    let edge = (u / S).max((0.5 * u + S * v) / S);
-    if edge > 0.9 {
-        [180, 180, 195, 255]
-    } else {
-        [240, 240, 245, 255]
     }
 }
