@@ -50,16 +50,26 @@ exist yet:
   (R13) come later. Charter: [assets.md](docs/crates/assets.md); tests in
   `subsys/tests/image-test.rs`.
 - `isomancy-renderer` (at `render/`, layer 2, facade `isomancy::render`) is
-  **started and green** — the `wgpu` renderer, the only crate that speaks GPU.
-  It covers milestones **M1** (build the `wgpu` stack and clear the frame) and
-  **M2** (upload one `assets::Image` and draw it as a centered, aspect-correct,
-  alpha-blended sprite). Depends on `core`, `subsys`, and `wgpu`/`winit`. API,
-  window-ownership, and milestone map: [render.md](docs/crates/render.md).
-- `sample` (at `sample/`, layer 3, the demo binary) is **started and green** —
-  the composition root. It owns the `winit` event loop and window, generates a
-  procedural iso-diamond sprite via `assets::Image`, hands the window to
-  `Renderer`, and drives resize/redraw. Reaches the engine only through the
-  `isomancy` facade; never names `wgpu`. Run with `cargo run -p sample`.
+  **through M3 and green** — the `wgpu` renderer, the only crate that speaks GPU.
+  **M1** builds the `wgpu` stack and clears the frame; **M3** reads the ECS
+  `World` and draws its tiles (entities with a `Sprite` + `IHex`) as one
+  **instanced**, **painter's-sorted** (back-to-front, by grid Y then height `h`)
+  hex tilemap, viewed through a pan/zoom `Camera` with a fixed **true isometric**
+  tilt (`≈ 35.264°`; ground foreshortened, height risen separately). M2's
+  single-sprite path was subsumed by the tilemap. Modules: `renderer` (GPU core
+  and frame loop), `camera`, and `tilemap` (owns the pipeline). API:
+  `Renderer::new(window, tile_texture)`, `resize`, `render(&World, &Camera)`;
+  exports `Renderer`, `Camera`, `Sprite`, `RendererError`. Depends on `core`,
+  `subsys`, `wgpu`/`winit`, and `glam`. Charter + milestone map:
+  [render.md](docs/crates/render.md).
+- `sample` (at `sample/`, layer 3, the demo binary) is **through M3 and green** —
+  the composition root. It owns the `winit` event loop and window, builds the
+  scene as `World` entities (a hexagonal patch of tiles: each with an `IHex`
+  position and a `Sprite` tint, plus a raised central cluster), generates the
+  hex tile texture via `assets::Image`, and each frame hands the `World` and
+  `Camera` to the renderer. Arrow keys pan; `+`/`-` zoom. Reaches the engine only
+  through the `isomancy` facade; never names `wgpu`. Run with
+  `cargo run -p sample`.
 - The root `Cargo.toml` lists `members = ["core", "subsys", "render", "sample"]`
   (more added just-in-time) and pins shared deps (`glam`, `num-traits`, `image`,
   `wgpu`, `winit`, `pollster`, `bytemuck`) in `[workspace.dependencies]`; crates

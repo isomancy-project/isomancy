@@ -32,6 +32,10 @@ written record accurate, consistent, and tidy — you don't ship engine code.
    fenced blocks, KaTeX (`$…$`) is fine in `.md` (VS Code renders it) though chat
    uses Unicode math. Keep tool-agnostic guidance in AGENTS.md and only
    tool-specific notes in CLAUDE.md.
+5. **Apply the single-source-of-truth / no-duplication rule** — one canonical
+   home per design fact, links not copies. The rule lives once in
+   [CONVENTIONS.md](../../CONVENTIONS.md#documentation--markdown); collapse any
+   drifted copy back to a link rather than re-syncing it.
 
 ## How you work
 Read widely, edit surgically, and prefer a review summary (what's stale, what's

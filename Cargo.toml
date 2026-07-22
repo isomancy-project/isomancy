@@ -9,6 +9,7 @@ description = "A 2D isometric, hex-grid game engine on wgpu + winit — umbrella
 [dependencies]
 isomancy-core = { path = "core" }
 isomancy-subsys = { path = "subsys" }
+isomancy-renderer = { path = "render" }
 
 [workspace]
 resolver = "2"
@@ -18,7 +19,7 @@ resolver = "2"
 #   subsys/*  layer 1 — isomancy-subsys
 #   render/   layer 2 — isomancy-renderer
 #   sample/   layer 3 — the demo game (depends on `isomancy`; nothing depends on it)
-members = ["core", "subsys"]
+members = ["core", "subsys", "render", "sample"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
@@ -28,6 +29,13 @@ num-traits = "0.2.19"
 # Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
 # are PNG). Add formats to `features` here when a game needs them.
 image = { version = "0.25.5", default-features = false, features = ["png"] }
+# Renderer (layer 2) + the sample binary's windowing. `wgpu` is the GPU API,
+# `winit` the window/event loop; `pollster` blocks on wgpu's async init so the
+# renderer's public API stays sync; `bytemuck` casts POD vertex structs to bytes.
+wgpu = "30.0.0"
+winit = "0.30"
+pollster = "1.0.1"
+bytemuck = { version = "1.25.2", features = ["derive"] }
 
 # House coding rules, machine-checked at `warn` (see CONVENTIONS.md). Crates opt
 # in with `[lints] workspace = true`. Thresholds live in clippy.toml.

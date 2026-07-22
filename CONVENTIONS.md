@@ -65,6 +65,12 @@ point is "short and obvious", not a linter game.
   in headings.
 - **Docs are the source of truth for intent.** When code and a design doc
   diverge, update the doc in the same change — stale docs are worse than none.
+- **One source of truth; link, don't copy.** State each design fact in exactly
+  one canonical doc and reference it from elsewhere with a relative link. A
+  one-line orienting summary that then links to the detailed source is fine; a
+  verbatim duplicated paragraph is not. When two docs drift apart, the copy is
+  the bug — collapse it back to a link. (`AGENTS.md`/`CLAUDE.md` already work
+  this way: they import or link rather than restate.)
 
 ## Commits
 

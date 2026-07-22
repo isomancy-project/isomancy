@@ -7,8 +7,10 @@
 //! - [`core`] — layer 0: ECS, hex/2D math, timing (`isomancy-core`).
 //! - [`subsys`] — layer 1: engine subsystems; today `assets` (sprite decoding),
 //!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
+//! - [`render`] — layer 2: `wgpu` drawing — surface/device setup and sprites
+//!   today, the hex tilemap later (`isomancy-renderer`).
 //!
-//! `render`, `physics`, and the other subsystems re-export here as they are
+//! `physics`, `input`, and the other subsystems re-export here as they are
 //! built (see `docs/architecture.md`).
 //!
 //! ```
@@ -28,3 +30,5 @@
 pub use isomancy_core as core;
 
 pub use isomancy_subsys as subsys;
+
+pub use isomancy_renderer as render;

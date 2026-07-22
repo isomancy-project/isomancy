@@ -34,7 +34,7 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │     ├─ input/                winit events → input state   (…::subsys::input)
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
-├─ render/                   layer 2 — isomancy-renderer: wgpu; sprites now, hex tilemap next
+├─ render/                   layer 2 — isomancy-renderer: wgpu; hex tilemap + camera (M3)
 └─ sample/                   layer 3 — the demo game (binary, composition root)
 ```
 
@@ -79,7 +79,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 |------|-----|-------|--------------------------|-------------------|
 | 0 — Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `glam`, `num-traits` (`serde` for component derives later) |
 | 1 — Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
-| 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit` |
+| 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit`, `glam` |
 | — Facade | `./` (root) | `isomancy` | *all engine crates* | none |
 | 3 — Composition root | `sample/` | `sample` | `isomancy` (facade) | `winit` (owns the event loop) |
 
