@@ -11,8 +11,8 @@
 //! boundary is the same for both: the sample forwards `KeyboardInput`,
 //! `CursorMoved`, and `MouseWheel` events into this state.
 //!
-//! It is deliberately **pure state**: no `glam`, no axes, no "camera moves left
-//! on `Left`" mapping, no reduction of `winit`'s `MouseScrollDelta` variants.
+//! It is deliberately **pure state**: no axes, no "camera moves left on `Left`"
+//! mapping, no reduction of `winit`'s `MouseScrollDelta` variants.
 //! Turning keys, cursor, and scroll into motion is game *meaning* and lives in
 //! the `sample` crate — mirroring how `assets` stays free of `wgpu`. This module
 //! only records which of *our* keys are down, where the cursor last was, and how

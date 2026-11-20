@@ -535,12 +535,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glam"
-version = "0.33.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f22fb22f065b308be0d8724e3706c7fa3fc2a6c7d6899df4cad7860e7a75436"
-
-[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -649,7 +643,6 @@ dependencies = [
 name = "isomancy-core"
 version = "0.1.0"
 dependencies = [
- "glam",
  "num-traits",
 ]
 
@@ -658,7 +651,6 @@ name = "isomancy-renderer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "glam",
  "isomancy-core",
  "isomancy-subsys",
  "pollster",
