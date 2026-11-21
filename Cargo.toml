@@ -24,6 +24,7 @@ members = ["core", "subsys", "render", "sample"]
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
 [workspace.dependencies]
+delegate = "0.13.5"
 num-traits = "0.2.19"
 # Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
 # are PNG). Add formats to `features` here when a game needs them.
