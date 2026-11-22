@@ -4,6 +4,8 @@
 //!
 //! Modules: [`math`], [`ecs`], [`time`].
 
+#![warn(missing_docs)]
+
 pub mod ecs;
 pub mod math;
 pub mod time;
