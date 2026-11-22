@@ -1,11 +1,11 @@
-//! The [`Renderer`] — the `wgpu` stack and the per-frame loop.
+//! The [`Renderer`] - the `wgpu` stack and the per-frame loop.
 //!
 //! M1 stands up the `wgpu` stack (instance → surface → adapter → device/queue →
 //! swapchain) and clears the frame; later it reads the ECS `World` and draws its
 //! entities through the [`ScenePipeline`](crate::scene::ScenePipeline) as
 //! flat-shaded 3D meshes, resolved by a depth buffer, viewed by a [`Camera`].
-//! The public API is synchronous — `wgpu`'s async init is driven to completion
-//! with `pollster` — so `sample` needs no async runtime. Each draw path lives in
+//! The public API is synchronous - `wgpu`'s async init is driven to completion
+//! with `pollster` - so `sample` needs no async runtime. Each draw path lives in
 //! its own module; the `Renderer` owns the shared GPU core
 //! (surface/device/queue/config + depth buffer) and composes those pipelines.
 
@@ -17,11 +17,12 @@ use isomancy_core::ecs::World;
 use winit::window::Window;
 
 use crate::camera::Camera;
-use crate::scene::ScenePipeline;
+use crate::scene::{FrameTarget, ScenePipeline};
 
-/// The depth buffer format, shared by the depth texture and the pipeline's
-/// depth-stencil state so they always match.
-pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// The depth buffer format, shared by the depth texture and the pipelines'
+/// depth-stencil state so they always match. Always-visible actors also need the
+/// stencil part, and every device supports this format.
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 
 /// The background the frame is cleared to before the scene is drawn.
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
@@ -33,7 +34,7 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 
 /// Draws engine state to a window with `wgpu`.
 ///
-/// Owns the GPU core — surface, device, queue, swapchain config, depth buffer —
+/// Owns the GPU core - surface, device, queue, swapchain config, depth buffer -
 /// and composes the per-object draw paths (today the [`ScenePipeline`]). Built
 /// from a window handle; driven per-frame by `sample` (see [`Renderer::render`]).
 pub struct Renderer {
@@ -54,7 +55,7 @@ impl Renderer {
     /// # Errors
     /// A [`RendererError`] if any `wgpu` init step fails (no surface, no adapter,
     /// no device, or no default surface configuration for this adapter).
-    pub fn new(window: Arc<Window>) -> Result<Self, RendererError> {
+    pub fn new(window: Arc<Window>, camera: &mut Camera) -> Result<Self, RendererError> {
         let size = window.inner_size();
         let (width, height) = (size.width.max(1), size.height.max(1));
         let Gpu {
@@ -65,7 +66,8 @@ impl Renderer {
         } = pollster::block_on(Gpu::init(window, width, height))?;
 
         let depth_view = create_depth_view(&device, &config);
-        let scene = ScenePipeline::new(&device, &config);
+        camera.init(&device, queue.clone(), (width, height));
+        let scene = ScenePipeline::new(&device, &config, camera);
 
         Ok(Self {
             surface,
@@ -79,9 +81,9 @@ impl Renderer {
 
     /// Reconfigure the surface to a new size, recreating the depth buffer to match.
     ///
-    /// A zero dimension (a minimized window) is ignored — configuring a
-    /// zero-sized surface is invalid. The camera reads the size at draw time, so
-    /// nothing else needs recomputing here.
+    /// A zero dimension (a minimized window) is ignored - configuring a
+    /// zero-sized surface is invalid. The camera keeps its own copy of the size, so
+    /// also call [`Camera::update_window_size`].
     pub fn resize(&mut self, width: u32, height: u32) {
         if width == 0 || height == 0 {
             return;
@@ -96,15 +98,14 @@ impl Renderer {
     /// depth, draw the depth-tested scene, and present.
     ///
     /// Transient surface errors are handled here so `sample` never has to know
-    /// `wgpu` — `Lost`/`Outdated` reconfigure and skip the frame, `Timeout` is
+    /// `wgpu` - `Lost`/`Outdated` reconfigure and skip the frame, `Timeout` is
     /// skipped. Only an unrecoverable error surfaces to the caller.
     ///
     /// # Errors
     /// [`RendererError::Surface`] on an unrecoverable surface error (a validation
     /// failure); the caller should treat it as fatal.
-    pub fn render(&mut self, world: &World, camera: &Camera) -> Result<(), RendererError> {
-        let view_proj = camera.view_proj((self.config.width, self.config.height));
-        self.scene.set_camera(&self.queue, view_proj);
+    pub fn render(&mut self, world: &World, camera: &mut Camera) -> Result<(), RendererError> {
+        camera.upload();
         self.scene.set_instances(&self.device, &self.queue, world);
 
         use wgpu::CurrentSurfaceTexture as Frame;
@@ -126,35 +127,12 @@ impl Renderer {
                 label: Some("frame encoder"),
             });
 
-        let ops = wgpu::Operations {
-            load: wgpu::LoadOp::Clear(CLEAR_COLOR),
-            store: wgpu::StoreOp::Store,
+        let target = FrameTarget {
+            color: &view_tex,
+            depth: &self.depth_view,
+            background: CLEAR_COLOR,
         };
-        let color_attachment = wgpu::RenderPassColorAttachment {
-            view: &view_tex,
-            resolve_target: None,
-            depth_slice: None,
-            ops,
-        };
-        let depth_attachment = wgpu::RenderPassDepthStencilAttachment {
-            view: &self.depth_view,
-            depth_ops: Some(wgpu::Operations {
-                load: wgpu::LoadOp::Clear(1.0),
-                store: wgpu::StoreOp::Store,
-            }),
-            stencil_ops: None,
-        };
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene pass"),
-                color_attachments: &[Some(color_attachment)],
-                depth_stencil_attachment: Some(depth_attachment),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            self.scene.draw(&mut pass);
-        }
+        self.scene.draw(&mut encoder, &target, camera);
 
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
@@ -166,7 +144,7 @@ impl Renderer {
 ///
 /// Called at init and again on every [`Renderer::resize`] so the depth
 /// attachment always matches the color attachment's dimensions.
-fn create_depth_view(
+pub(crate) fn create_depth_view(
     device: &wgpu::Device,
     config: &wgpu::SurfaceConfiguration,
 ) -> wgpu::TextureView {
@@ -241,7 +219,7 @@ impl Gpu {
     }
 }
 
-/// A `wgpu` initialization failure — one variant per fallible setup step.
+/// A `wgpu` initialization failure - one variant per fallible setup step.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum RendererError {

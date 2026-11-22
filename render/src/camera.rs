@@ -1,55 +1,109 @@
-//! The view transform — pan/zoom plus a **true isometric** tilt over the grid.
+//! The view transform - pan/zoom plus a **true isometric** tilt over the world.
 //!
-//! `core::math` projects a hex to **grid space** (hex origin at the origin, no
-//! view state — that is deliberately the renderer's job). [`Camera`] supplies
-//! the missing half: where the grid origin lands on screen (pan), how far in it
-//! is (zoom), and the isometric foreshortening. The tilt is the true-isometric
-//! camera elevation of `arctan(1/√2) ≈ 35.264°`: a ground point at depth (grid
-//! Y) drops to `sin(θ) = 1/√3` of its lateral scale, and a unit of height rises
-//! by `cos(θ) = √(2/3)`. That coupling — ground squashed, height *not* — is why
-//! [`Camera::view_proj`] takes a 3D `(x, y, h)` point. Free rotation is still
-//! deferred (RN1); only the fixed iso tilt is baked in.
+//! [`Camera`] decides which world point is at the center of the window (pan),
+//! how much of the world is visible (zoom), and from which angle it is seen. The
+//! angle is fixed: the true-isometric camera elevation of `arctan(1/√2) ≈
+//! 35.264°`. Depth along the ground is foreshortened to `sin(θ) = 1/√3` of its
+//! length, and height to `cos(θ) = √(2/3)`. Free rotation is still deferred
+//! (RN1).
 //!
-//! [`Camera::view_proj`] also feeds a real **clip.z** (view-depth) so a depth
-//! buffer resolves occlusion: farther-back / lower points map to a larger depth.
+//! The projection also outputs a real **clip.z**, so a depth buffer can resolve
+//! occlusion: points that are farther back or lower get a larger depth.
+//! [`Camera::pixel_to_world`] goes the other way, from a pixel to the world.
 
-use glam::{Mat4, Vec2, Vec4};
+use super::{PixelPoint, PixelSpace, WorldPoint, WorldSpace, WorldVector};
+use bytemuck::{Pod, Zeroable};
+use isomancy_core::math::{
+    consts::{FRAC_1_SQRT_3, FRAC_2_SQRT_3, SQRT_FRAC_2_3},
+    ConstZero, Dot, Matrix, Space, Transform,
+};
+
+/// The camera's view axes: x points right, y up the screen and z into it.
+///
+/// Like `wgpu`'s clip space it is left-handed, but it has no pan or zoom.
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Pod, Zeroable)]
+pub struct CameraSpace;
+impl Space<3> for CameraSpace {
+    const BASIS: Matrix<3, 3> = Matrix::new([
+        [1.0, 0.0, 0.0],
+        [0.0, ISO_GROUND, ISO_HEIGHT],
+        [0.0, ISO_HEIGHT, -ISO_GROUND],
+    ]);
+}
+
+type PixelToWorld = Transform<PixelSpace, WorldSpace, 3, 3>;
+type WorldToCamera = Transform<WorldSpace, CameraSpace, 3, 3>;
 
 /// Grid units spanned by the viewport's height at `zoom == 1.0`. Larger shows
 /// more of the map; zoom scales it.
 const BASE_VIEW_HEIGHT: f32 = 16.0;
 
-/// Ground-plane foreshortening — `sin(35.264°) = 1/√3`. The grid's depth axis
+/// Extra depth, in grid units, on both sides of the `look_at` point. It does not
+/// shrink with the zoom, so tall geometry is not clipped when zoomed in. Anything
+/// on screen up to `DEPTH_MARGIN / √3` (about 9 units) above the `look_at` point
+/// fits.
+const DEPTH_MARGIN: f32 = 16.0;
+
+/// Ground-plane foreshortening - `sin(35.264°) = 1/√3`. The grid's depth axis
 /// (Y) is scaled by this relative to the lateral axis (X), tilting the ground
 /// into a true isometric view.
-const ISO_GROUND: f32 = 0.577_350_3;
+const ISO_GROUND: f32 = FRAC_1_SQRT_3;
 
-/// On-screen rise per unit of hex height — `cos(35.264°) = √(2/3)`, the
+/// On-screen rise per unit of hex height - `cos(35.264°) = √(2/3)`, the
 /// isometric complement of [`ISO_GROUND`] so height reads as true "up".
-const ISO_HEIGHT: f32 = 0.816_496_6;
+const ISO_HEIGHT: f32 = SQRT_FRAC_2_3;
 
-/// Near/far view-depth bounds the depth test maps onto clip `z ∈ [0, 1]`. Fixed
-/// and generous so the whole scene falls inside; view-depth (`ISO_HEIGHT·y −
-/// ISO_GROUND·h`) never leaves `[NEAR, FAR]` for any reasonable map.
-const NEAR: f32 = -100.0;
-
-/// The far bound of the depth range (see [`NEAR`]).
-const FAR: f32 = 100.0;
+/// The unit vector from the scene toward the viewer, `(0, -ISO_HEIGHT,
+/// ISO_GROUND)` in reference coordinates, converted to hex coordinates.
+const TOWARD_VIEWER: WorldVector = WorldVector::new(
+    -ISO_HEIGHT * FRAC_1_SQRT_3,
+    -ISO_HEIGHT * FRAC_2_SQRT_3,
+    ISO_GROUND,
+);
 
 /// A pan/zoom orthographic camera over grid space.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Camera {
-    /// Grid-space point shown at the center of the window.
-    center: Vec2,
-    /// Zoom factor; `> 1.0` magnifies. Kept positive by [`Camera::zoom_by`].
+    /// Window size in pixels.
+    wsize: (f32, f32),
+    /// 3D point that the camera focuses, the actual center.
+    look_at: WorldPoint,
+    /// Zoom factor; `< 1.0` magnifies. Kept positive by [`Camera::zoom_by`].
     zoom: f32,
+    /// Set when any of the above values changed since the last
+    /// [`upload`](Camera::upload).
+    dirty: bool,
+
+    gpu: Option<CameraGpu>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct CameraGpu {
+    queue: wgpu::Queue,
+    buffer: wgpu::Buffer,
+    pub bind_group: wgpu::BindGroup,
+    pub bind_layout: wgpu::BindGroupLayout,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct CameraUniform {
+    /// World (hex) coordinates to clip space.
+    view_proj: Matrix<4, 4>,
+    /// World (hex) coordinates to the orthonormal reference frame, where the
+    /// shader can measure angles for the lighting.
+    world_to_reference: Matrix<4, 4>,
 }
 
 impl Default for Camera {
     fn default() -> Self {
         Self {
-            center: Vec2::ZERO,
+            wsize: (1.0, 1.0),
+            look_at: WorldPoint::ZERO,
             zoom: 1.0,
+            dirty: false,
+            gpu: None,
         }
     }
 }
@@ -61,84 +115,221 @@ impl Camera {
         Self::default()
     }
 
-    /// Shift the view by `delta` grid units (e.g. from drag or arrow keys).
-    pub fn pan(&mut self, delta: Vec2) {
-        self.center += delta;
+    /// Initialize the gpu queue and buffer for the camera.
+    ///
+    /// This function must be called before any objects can be displayed via a
+    /// camera instance.
+    pub fn init(&mut self, device: &wgpu::Device, queue: wgpu::Queue, size: (u32, u32)) {
+        self.update_window_size(size);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Camera Uniform Buffer"),
+            size: std::mem::size_of::<CameraUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let (bind_layout, bind_group) = camera_binding(device, &buffer);
+        self.gpu = Some(CameraGpu {
+            queue,
+            buffer,
+            bind_group,
+            bind_layout,
+        })
     }
 
-    /// Center the view on `center` grid units — the follow-a-target primitive.
+    #[inline]
+    #[must_use]
+    pub(crate) fn get_bind_group(&self) -> &wgpu::BindGroup {
+        let Some(gpu) = &self.gpu else {
+            panic!("Camera is not initialized.");
+        };
+        &gpu.bind_group
+    }
+
+    #[inline]
+    #[must_use]
+    pub(crate) fn get_bind_layout(&self) -> &wgpu::BindGroupLayout {
+        let Some(gpu) = &self.gpu else {
+            panic!("Camera is not initialized.");
+        };
+        &gpu.bind_layout
+    }
+
+    /// Update the window size.
+    ///
+    /// `size` is in pixel.
+    pub fn update_window_size(&mut self, size: (u32, u32)) {
+        self.wsize = (size.0.max(1) as f32, size.1.max(1) as f32);
+        self.dirty = true;
+    }
+
+    /// Shift the view by `delta` world grid units (e.g. from drag or arrow keys).
+    pub fn pan(&mut self, delta: WorldVector) {
+        self.look_at += delta;
+        self.dirty = true;
+    }
+
+    /// Center the view on `center` world grid units - the follow-a-target
+    /// primitive.
     ///
     /// Snaps the camera so `center` sits at the middle of the window; drive it
     /// each frame with a moving actor's position (or a smoothed version) to make
     /// the camera track that actor.
-    pub fn look_at(&mut self, center: Vec2) {
-        self.center = center;
+    pub fn look_at(&mut self, center: WorldPoint) {
+        self.look_at = center;
+        self.dirty = true;
     }
 
     /// Multiply the current zoom, clamped to a sane range so the view can't
-    /// invert or run away.
+    /// invert or run away. A `factor` below 1 magnifies, one above 1 shows more
+    /// of the world.
     pub fn zoom_by(&mut self, factor: f32) {
         self.zoom = (self.zoom * factor).clamp(0.1, 10.0);
+        self.dirty = true;
     }
 
-    /// Unproject a window pixel `px` onto the **ground plane** (`h == 0`),
-    /// yielding the grid-space point under the cursor — the inverse of
-    /// [`Camera::view_proj`] at zero height.
+    /// Unproject the window pixel `px` into the world.
+    ///
+    /// Returns the point under the pixel on the horizontal plane through the
+    /// [`look_at`](Camera::look_at) point, and the unit vector from there
+    /// **toward the viewer**. Every point along that line is drawn at `px`, so
+    /// follow it to reach other heights.
     ///
     /// `px` is in physical pixels with the origin at the top-left (winit's cursor
-    /// convention); `size` is the surface size. Closed-form: undo the viewport
-    /// scale on each axis, then undo the [`ISO_GROUND`] foreshorten on Y (valid
-    /// only because `h == 0`). Feed the result to `core`'s `screen_to_hex`, or use
-    /// it directly to aim — e.g. `(screen_to_ground(cursor) − actor_pos)`'s angle
-    /// is the yaw toward the cursor.
+    /// convention).
     #[must_use]
-    pub fn screen_to_ground(&self, px: Vec2, size: (u32, u32)) -> Vec2 {
-        let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
-        let ndc = Vec2::new(2.0 * px.x / w - 1.0, 1.0 - 2.0 * px.y / h);
-        let half_h = 0.5 * BASE_VIEW_HEIGHT / self.zoom;
-        let half_w = half_h * (w / h);
-        let x = ndc.x * half_w + self.center.x;
-        let y = self.center.y + ndc.y * half_h / ISO_GROUND;
-        Vec2::new(x, y)
+    pub fn pixel_to_world(&self, px: (f32, f32)) -> (WorldPoint, WorldVector) {
+        let point = self.unprojection().dot(&self.normalize_pixel(px));
+        (point, TOWARD_VIEWER)
     }
 
-    /// The `(x, y, h)` grid point → clip-space view-projection for a `size`-pixel
-    /// surface, with a real depth (`clip.z`) for the depth test.
+    /// Write the projection to the GPU if it changed since the last call.
     ///
-    /// Orthographic in scale (the viewport is `BASE_VIEW_HEIGHT / zoom` grid
-    /// units tall, width scaled by the surface aspect so tiles never stretch),
-    /// with the isometric tilt baked in: the depth axis (grid Y) is foreshortened
-    /// by [`ISO_GROUND`] while height `h` rises by [`ISO_HEIGHT`]. The matrix maps
-    /// a homogeneous `(x, y, h, 1)`, so callers pass height as the **z** slot,
-    /// not folded into Y.
+    /// # Panics
     ///
-    /// The `clip.x` / `clip.y` rows are unchanged from the flat M3 camera, so the
-    /// framing is byte-identical. `clip.z` is the **view-depth** `d = ISO_HEIGHT·y
-    /// − ISO_GROUND·h` (larger = farther back / lower), mapped orthographically
-    /// onto `[0, 1]` over the fixed `[NEAR, FAR]` range. It is independent of pan
-    /// and zoom, so scrolling never reorders depth.
+    /// If [`init`](Camera::init) has not been called.
+    pub(crate) fn upload(&mut self) {
+        let Some(gpu) = &self.gpu else {
+            panic!("Camera is not initialized.");
+        };
+        if !self.dirty {
+            return;
+        }
+        let uniform = CameraUniform {
+            view_proj: self.view_proj(),
+            world_to_reference: Matrix::homogeneous(&WorldSpace::BASIS, &WorldVector::ZERO),
+        };
+        gpu.queue
+            .write_buffer(&gpu.buffer, 0, bytemuck::bytes_of(&uniform));
+        self.dirty = false;
+    }
+
+    /// The matrix from homogeneous world (hex) coordinates to clip space.
+    ///
+    /// The projection is orthographic: the window is [`range`](Camera::range)
+    /// grid units tall, and its width follows from the aspect ratio, so nothing
+    /// is stretched. With `(x, y, h)` the offset from the `look_at` point in
+    /// reference coordinates:
     ///
     /// ```txt
-    /// clip.x = (x - center.x) / half_w
-    /// clip.y = ((y - center.y) · ISO_GROUND + h · ISO_HEIGHT) / half_h
-    /// clip.z = (ISO_HEIGHT · y - ISO_GROUND · h - NEAR) / (FAR - NEAR)
+    /// clip.x = x / (range / 2 · width / height)
+    /// clip.y = (y · ISO_GROUND + h · ISO_HEIGHT) / (range / 2)
+    /// clip.z = (y · ISO_HEIGHT - h · ISO_GROUND) / (2 · depth_reach) + 0.5
     /// ```
-    #[must_use]
-    pub fn view_proj(&self, size: (u32, u32)) -> Mat4 {
-        let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
-        let half_h = 0.5 * BASE_VIEW_HEIGHT / self.zoom;
-        let half_w = half_h * (w / h);
-        let (sx, sy, sh) = (1.0 / half_w, ISO_GROUND / half_h, ISO_HEIGHT / half_h);
-        let range = FAR - NEAR;
-        let (dy, dh, dc) = (ISO_HEIGHT / range, -ISO_GROUND / range, -NEAR / range);
-        // Column-major: each column is an input axis's contribution to
-        // (clip.x, clip.y, clip.z, clip.w). The x/y rows match the M3 camera; the
-        // clip.z row adds view-depth, which does not depend on pan or zoom.
-        Mat4::from_cols(
-            Vec4::new(sx, 0.0, 0.0, 0.0),
-            Vec4::new(0.0, sy, dy, 0.0),
-            Vec4::new(0.0, sh, dh, 0.0),
-            Vec4::new(-sx * self.center.x, -sy * self.center.y, dc, 1.0),
-        )
+    ///
+    /// The depth range covers [`depth_reach`](Camera::depth_reach) grid units in
+    /// front of the `look_at` point and the same behind it, along the view
+    /// direction. Geometry outside it is clipped.
+    fn view_proj(&self) -> Matrix<4, 4> {
+        let depth_reach = self.depth_reach();
+        let half_height = 0.5 * self.range();
+        let half_width = half_height * self.ratio();
+        // `from`, not `new`: the scale already acts on camera components.
+        let scale = Transform::<CameraSpace, CameraSpace, 3, 3>::from(Matrix::new([
+            [1.0 / half_width, 0.0, 0.0],
+            [0.0, 1.0 / half_height, 0.0],
+            [0.0, 0.0, 0.5 / depth_reach],
+        ]));
+        let position = self.look_at + depth_reach * TOWARD_VIEWER;
+        scale
+            .dot(&WorldToCamera::new(Matrix::IDENTITY))
+            .to_affine_translate_first(&(-position))
+    }
+
+    /// The map from normalized pixels to the horizontal plane through `look_at`.
+    ///
+    /// Moving up the screen covers more ground than its height suggests, because
+    /// the tilt foreshortens the ground by [`ISO_GROUND`].
+    fn unprojection(&self) -> PixelToWorld {
+        let half_height = 0.5 * self.range();
+        let half_width = half_height * self.ratio();
+        // `new` expects reference coordinates, but `look_at` is in hex ones.
+        let [center] = WorldSpace::BASIS.dot(&self.look_at.to_matrix()).into();
+        PixelToWorld::new(Matrix::new([
+            [half_width, 0.0, 0.0],
+            [0.0, half_height / ISO_GROUND, 0.0],
+            center,
+        ]))
+    }
+
+    /// The height of the view in grid units, measured on screen.
+    #[inline]
+    fn range(&self) -> f32 {
+        BASE_VIEW_HEIGHT * self.zoom
+    }
+
+    /// How far the depth range reaches from the `look_at` point, in grid units.
+    ///
+    /// The visible ground needs `range / √2`; the rest, and [`DEPTH_MARGIN`],
+    /// leave room for geometry above and below it.
+    #[inline]
+    fn depth_reach(&self) -> f32 {
+        self.range() + DEPTH_MARGIN
+    }
+
+    /// The window's aspect ratio, width over height.
+    #[inline]
+    fn ratio(&self) -> f32 {
+        let (w, h) = self.wsize;
+        w / h
+    }
+
+    /// The physical pixel `px` as a point in [`PixelSpace`].
+    #[inline]
+    fn normalize_pixel(&self, px: (f32, f32)) -> PixelPoint {
+        let (w, h) = self.wsize;
+        let (x, y) = (px.0 / w, px.1 / h);
+        PixelPoint::new(x, y, 1.0)
     }
 }
+
+/// The camera uniform's bind group (group 0), visible to the vertex stage.
+fn camera_binding(
+    device: &wgpu::Device,
+    buffer: &wgpu::Buffer,
+) -> (wgpu::BindGroupLayout, wgpu::BindGroup) {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("camera bind group layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("camera bind group"),
+        layout: &layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    });
+    (layout, bind_group)
+}
+
+#[cfg(test)]
+mod tests;
