@@ -1,4 +1,4 @@
-//! `isomancy-core` — the engine's layer-0 crate: the shared vocabulary every
+//! `isomancy-core` - the engine's layer-0 crate: the shared vocabulary every
 //! higher layer points toward. The `isomancy` facade re-exports it as
 //! `isomancy::core`.
 //!

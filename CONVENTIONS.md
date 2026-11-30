@@ -1,11 +1,11 @@
 # Coding & documentation conventions
 
-House rules for this repo — for human contributors and their coding agents
+House rules for this repo - for human contributors and their coding agents
 alike. **Follow them whenever possible.** They are guidelines in service of
 readable, reviewable code, not dogma: when a rule would genuinely hurt clarity,
 break it and say why (a comment, or the PR description).
 
-The single best reference is the **existing code** — match the style of the
+The single best reference is the **existing code** - match the style of the
 module you are editing. `crates`-less layout, layering, and per-crate charters
 are covered separately in [docs/architecture.md](docs/architecture.md) and
 [AGENTS.md](AGENTS.md); this file is about *how the code and prose read*.
@@ -15,8 +15,8 @@ are covered separately in [docs/architecture.md](docs/architecture.md) and
 - **≤ 100 characters per line.** Enforced by rustfmt (`max_width`) and
   [.editorconfig](.editorconfig). Run `cargo fmt` before committing.
 - **≤ 3 levels of nesting** inside a function. Prefer, in order: early
-  `return` / guard clauses, the `?` operator, iterator chains, and — when it is
-  still deep — **extracting a private, well-named helper**. Deep nesting is the
+  `return` / guard clauses, the `?` operator, iterator chains, and - when it is
+  still deep - **extracting a private, well-named helper**. Deep nesting is the
   signal to extract, not to indent further.
 - **≤ ~100 lines per code entity** (function, method, `impl` block body). Short,
   single-purpose units that fit on a screen. If it does two things, split it.
@@ -24,7 +24,7 @@ are covered separately in [docs/architecture.md](docs/architecture.md) and
 - **One responsibility per function.** Factor shared logic into private reusable
   helpers rather than copy-pasting; keep the public surface small.
 
-The `~` limits are soft — 105 lines is fine, 250 is not. Use judgement; the
+The `~` limits are soft - 105 lines is fine, 250 is not. Use judgement; the
 point is "short and obvious", not a linter game.
 
 ## Naming
@@ -46,7 +46,7 @@ point is "short and obvious", not a linter game.
 - **Private by default.** Expose the minimum; let consumers pull items public.
 - **Doc every public item.** `//!` module docs explain the concept and the
   "why"; `///` item docs say what it does and any edge cases. Examples in doc
-  comments are run as doctests — keep them compiling.
+  comments are run as doctests - keep them compiling.
 - **Zero warnings.** `cargo build`, `cargo clippy --all-targets`, and
   `cargo fmt --check` are clean before a commit.
 - **Tests travel with the crate.** Each engine crate carries integration tests
@@ -64,12 +64,12 @@ point is "short and obvious", not a linter game.
 - **Sentence-case headings**, `-` for bullet lists, and no trailing punctuation
   in headings.
 - **Docs are the source of truth for intent.** When code and a design doc
-  diverge, update the doc in the same change — stale docs are worse than none.
+  diverge, update the doc in the same change - stale docs are worse than none.
 - **One source of truth; link, don't copy.** State each design fact in exactly
   one canonical doc and reference it from elsewhere with a relative link. A
   one-line orienting summary that then links to the detailed source is fine; a
   verbatim duplicated paragraph is not. When two docs drift apart, the copy is
-  the bug — collapse it back to a link. (`AGENTS.md`/`CLAUDE.md` already work
+  the bug - collapse it back to a link. (`AGENTS.md`/`CLAUDE.md` already work
   this way: they import or link rather than restate.)
 
 ## Commits
@@ -88,4 +88,4 @@ period, body wrapped at 72. Keep each commit one logical change.
 | Nesting depth, entity/file length, naming | **Reviewer + agent judgement** |
 
 The last row is not machine-checked by default (though some clippy lints, e.g.
-`too_many_lines`, can help) — it is on the author and reviewer to uphold.
+`too_many_lines`, can help) - it is on the author and reviewer to uphold.

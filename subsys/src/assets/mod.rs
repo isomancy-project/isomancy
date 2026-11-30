@@ -1,8 +1,8 @@
-//! `assets` — the engine's layer-1 asset subsystem, a module of
+//! `assets` - the engine's layer-1 asset subsystem, a module of
 //! `isomancy-subsys`: loading and decoding on-disk data into engine-ready
 //! values.
 //!
-//! For now that is a single job — decoding image files into a CPU-side
+//! For now that is a single job - decoding image files into a CPU-side
 //! [`Image`] (RGBA8) that the renderer uploads to the GPU. It deliberately does
 //! **not** depend on `wgpu`: layer 1 hands the renderer plain pixels, and the
 //! renderer owns everything GPU-side. Sprite atlases and hand-authored level

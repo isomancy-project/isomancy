@@ -1,9 +1,9 @@
-# Engine Architecture — Crate Layout & Dependency Map
+# Engine Architecture - Crate Layout & Dependency Map
 
 **Status:** Draft · **Date:** 2026-07-18 · Companion to [PRD.md](../PRD.md)
 
-This document defines how the engine is split into crates and — most importantly
-— **who is allowed to depend on whom.** It exists to answer the founding
+This document defines how the engine is split into crates and - most importantly
+- **who is allowed to depend on whom.** It exists to answer the founding
 question of the project: *"will splitting into subprojects become dependency
 hell?"* The answer is no, **as long as the dependency direction below is
 enforced.** Dependency hell comes from cycles and separately-versioned packages;
@@ -18,7 +18,7 @@ wires them together (the "composition root").
 The engine is named **Isomancy**. A single umbrella facade crate, `isomancy`
 (the workspace root itself), re-exports each layer so consumers write
 `isomancy::core::…`. Engine crates live one dir per layer at the repo root and
-are added **just-in-time** — `core/` and `subsys/` exist today. The import path
+are added **just-in-time** - `core/` and `subsys/` exist today. The import path
 deliberately **mirrors the source tree**: `isomancy::subsys::assets` is the
 module at `subsys/src/assets/`, so a symbol's namespace tells you where its file
 lives (and vice versa).
@@ -27,24 +27,24 @@ lives (and vice versa).
 isomancy/                    (Cargo workspace root = the `isomancy` facade crate)
 ├─ Cargo.toml                [workspace] + [package] isomancy
 ├─ src/lib.rs                facade: `pub use isomancy_core as core;` (+ render/subsys as built)
-├─ core/                     layer 0 — isomancy-core: ECS, math, time
-├─ subsys/                   layer 1 — isomancy-subsys: one module per subsystem  [J-I-T]
+├─ core/                     layer 0 - isomancy-core: ECS, math, time
+├─ subsys/                   layer 1 - isomancy-subsys: one module per subsystem  [J-I-T]
 │  └─ src/
 │     ├─ assets/               asset + level-data loading   (isomancy::subsys::assets)
 │     ├─ input/                winit events → input state   (…::subsys::input)
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
-├─ render/                   layer 2 — isomancy-renderer: wgpu; hex tilemap + camera (M3)
-└─ sample/                   layer 3 — the demo game (binary, composition root)
+├─ render/                   layer 2 - isomancy-renderer: wgpu; hex tilemap + camera (M3)
+└─ sample/                   layer 3 - the demo game (binary, composition root)
 ```
 
 ## Dependency map
 
-Arrows mean **"depends on"**. The graph is a DAG — it must never contain a
+Arrows mean **"depends on"**. The graph is a DAG - it must never contain a
 cycle. Read top-to-bottom: lower layers know nothing about higher ones.
 
 `sample` reaches the engine through the `isomancy` facade; the engine crates
-depend on one another **directly** (never through the facade — that would cycle).
+depend on one another **directly** (never through the facade - that would cycle).
 
 ```mermaid
 graph TD
@@ -67,7 +67,7 @@ graph TD
 The subsystems (`assets`, `input`, `physics`, `persistence`) are **modules of
 the single `isomancy-subsys` crate**, so at the crate-dependency level they are
 one node. Within it they still must not depend sideways on one another (rule 4
-below) — but since they now share a crate, the compiler no longer enforces that;
+below) - but since they now share a crate, the compiler no longer enforces that;
 it is a review-time rule.
 
 ### Layered view
@@ -77,11 +77,11 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 
 | Layer | Dir | Crate | May depend on (internal) | Key external deps |
 | ----- | --- | ----- | ------------------------ | ----------------- |
-| 0 — Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `glam`, `num-traits` (`serde` for component derives later) |
-| 1 — Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
-| 2 — Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit`, `glam` |
-| — Facade | `./` (root) | `isomancy` | *all engine crates* | none |
-| 3 — Composition root | `sample/` | `sample` | `isomancy` (facade) | `winit` (owns the event loop) |
+| 0 - Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `glam`, `num-traits` (`serde` for component derives later) |
+| 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
+| 2 - Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `wgpu`, `winit`, `glam` |
+| - Facade | `./` (root) | `isomancy` | *all engine crates* | none |
+| 3 - Composition root | `sample/` | `sample` | `isomancy` (facade) | `winit` (owns the event loop) |
 
 ## The golden rules (this is the whole point)
 
@@ -91,7 +91,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    needs something from `sample`, that thing belongs in an engine crate instead.
 3. **No cycles, ever.** If crate A needs B and B needs A, the shared piece
    belongs in a lower crate (usually `core`). Rust will refuse to compile a
-   cycle — treat that error as a design signal, not an obstacle to work around.
+   cycle - treat that error as a design signal, not an obstacle to work around.
 4. **Avoid sideways dependencies within a layer.** `physics` should not depend
    on `render`, `input` should not depend on `physics`, etc. Subsystems
    communicate through shared `core` types and are composed by `sample`. Note
@@ -122,12 +122,12 @@ never talk to each other directly.
 
 ## Build order
 
-Crates are chartered and built **just-in-time, in dependency order** — not all
+Crates are chartered and built **just-in-time, in dependency order** - not all
 at once. Spec and build a crate only when you reach it, so each charter is
 written with real knowledge from the crate below it:
 
-1. `core` — first; everything depends on it. (See [crates/core.md](crates/core.md).)
-2. `render` (+ minimal `assets`) — to satisfy "first sprite on screen".
+1. `core` - first; everything depends on it. (See [crates/core.md](crates/core.md).)
+2. `render` (+ minimal `assets`) - to satisfy "first sprite on screen".
 3. `input`
 4. `physics`
 5. `persistence`
@@ -138,16 +138,16 @@ per engine crate as each is built.
 
 ## Open questions (architecture-level)
 
-- **A1 — Reusable runner/app crate?** For v1 the `sample` binary owns the event
+- **A1 - Reusable runner/app crate?** For v1 the `sample` binary owns the event
   loop. A second game would then re-implement it. Decide later whether to
   extract an `app`/`runtime` crate (window + loop + wiring) so games only supply
   systems. Deferred to avoid premature abstraction.
-- **A2 — Does `render` own the window/surface, or does `sample`?** **Resolved —
+- **A2 - Does `render` own the window/surface, or does `sample`?** **Resolved -
   `sample` owns the `winit` event loop and `Window`; `render` owns the surface
   built from it.** The details (the `Arc<Window>` signature, the
   `Surface<'static>` lifetime) live once in the render charter:
   [crates/render.md](crates/render.md#who-owns-the-window-resolves-architecture-a2).
-- **A3 — Where does `persistence` live?** PRD Q4 resolved it to its own
-  `subsys/persistence` crate; the remaining sub-question — a module of
-  `isomancy-subsys` vs. a standalone crate — is confirmed when it is built. See
+- **A3 - Where does `persistence` live?** PRD Q4 resolved it to its own
+  `subsys/persistence` crate; the remaining sub-question - a module of
+  `isomancy-subsys` vs. a standalone crate - is confirmed when it is built. See
   [PRD §9](../PRD.md#9-open-questions).

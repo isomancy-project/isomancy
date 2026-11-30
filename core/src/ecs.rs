@@ -3,19 +3,19 @@
 //! Deliberately small (PRD Q1): the machinery to represent game objects as
 //! **entities** carrying composable **component** data, operated on by
 //! **systems** that are plain functions over the [`World`]. No archetypes, no
-//! scheduler, no parallelism — those wait until a concrete need appears.
+//! scheduler, no parallelism - those wait until a concrete need appears.
 //!
-//! - [`Entity`] — a lightweight id (index + **generation**). The generation
+//! - [`Entity`] - a lightweight id (index + **generation**). The generation
 //!   means a freed id can't be confused with a newly reused one: an old handle
 //!   to a despawned entity reads as dead even after its index is recycled.
-//! - [`World`] — owns entities and their component storages. `spawn` / `despawn`,
+//! - [`World`] - owns entities and their component storages. `spawn` / `despawn`,
 //!   `insert` / `remove` / `get` / `get_mut`, and per-type `query` / `query_mut`.
-//! - **Component** — any `'static` type is storable (blanket [`Component`] impl);
+//! - **Component** - any `'static` type is storable (blanket [`Component`] impl);
 //!   game components (tiles, health, …) are defined in `sample`, never here.
-//! - **System** — just a function that takes `&mut World` (see [`System`]).
+//! - **System** - just a function that takes `&mut World` (see [`System`]).
 //!
 //! Storage is one `Vec<Option<T>>` per component type, indexed by entity index
-//! (C2) — simple, and swappable for a sparse set later behind this same API.
+//! (C2) - simple, and swappable for a sparse set later behind this same API.
 //!
 //! ```
 //! use isomancy_core::ecs::World;
@@ -61,7 +61,7 @@ impl Entity {
         self.index
     }
 
-    /// The generation stamped on this handle — bumped every time the slot is
+    /// The generation stamped on this handle - bumped every time the slot is
     /// recycled, so a stale handle never matches the live occupant.
     pub fn generation(self) -> u32 {
         self.generation
@@ -71,12 +71,12 @@ impl Entity {
 /// A system is any function that advances the world for a frame/step. Systems
 /// are plain functions (no scheduler in v1); `sample` calls them in order.
 ///
-/// This alias is documentation, not a requirement — a system that needs extra
+/// This alias is documentation, not a requirement - a system that needs extra
 /// inputs (delta time, input state) is just a function with more parameters.
 pub type System = fn(&mut World);
 
 /// The trait that makes a type storable as a component. Blanket-implemented for
-/// every `'static` type, so game code never writes `impl Component` — any plain
+/// every `'static` type, so game code never writes `impl Component` - any plain
 /// data type just works.
 pub trait Component: 'static {}
 impl<T: 'static> Component for T {}
@@ -145,7 +145,7 @@ struct Slot {
     alive: bool,
 }
 
-/// The container for all entities and their components — the shared state every
+/// The container for all entities and their components - the shared state every
 /// system reads and writes.
 ///
 /// See the [module docs](self) for the model. Component types are registered
@@ -211,7 +211,7 @@ impl World {
     }
 
     /// Whether `entity` refers to a currently-live entity (index in range, slot
-    /// alive, and generations match — so recycled indices don't alias).
+    /// alive, and generations match - so recycled indices don't alias).
     pub fn is_alive(&self, entity: Entity) -> bool {
         self.slots
             .get(entity.index as usize)
@@ -269,7 +269,7 @@ impl World {
 
     /// Iterates every live entity that has a `T`, yielding `(Entity, &T)`.
     ///
-    /// Single-component only in v1 — combine with [`get`](World::get) for other
+    /// Single-component only in v1 - combine with [`get`](World::get) for other
     /// components. Tuple/multi-component queries are deferred until a system
     /// needs one.
     pub fn query<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> {
@@ -283,7 +283,7 @@ impl World {
     }
 
     /// Like [`query`](World::query), yielding `(Entity, &mut T)` for in-place
-    /// updates — the common shape of a system.
+    /// updates - the common shape of a system.
     pub fn query_mut<T: Component>(&mut self) -> impl Iterator<Item = (Entity, &mut T)> {
         let slots = &self.slots;
         let storage = self
@@ -335,7 +335,7 @@ fn entry_ref<'a, T>(slots: &[Slot], index: usize, slot: &'a Option<T>) -> Option
     Some((entity, component))
 }
 
-/// [`entry_ref`] for `&mut` access — the [`World::query_mut`] per-slot step.
+/// [`entry_ref`] for `&mut` access - the [`World::query_mut`] per-slot step.
 fn entry_mut<'a, T>(
     slots: &[Slot],
     index: usize,

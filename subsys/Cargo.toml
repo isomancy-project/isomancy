@@ -15,7 +15,7 @@ winit.workspace = true
 # `image` again as a dev-dependency so the integration tests can build PNG
 # fixtures with it (a crate's normal deps are not in scope for its test crates).
 # `winit` likewise, so `input-test.rs` can name `KeyCode` to drive `map_keycode`
-# (it never constructs the `#[non_exhaustive]` `KeyEvent` — only `apply`/lookups).
+# (it never constructs the `#[non_exhaustive]` `KeyEvent` - only `apply`/lookups).
 [dev-dependencies]
 image.workspace = true
 winit.workspace = true

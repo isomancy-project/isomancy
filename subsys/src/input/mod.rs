@@ -1,10 +1,10 @@
-//! `input` — the engine's layer-1 input subsystem, a module of
+//! `input` - the engine's layer-1 input subsystem, a module of
 //! `isomancy-subsys`: turning `winit` keyboard and mouse events into queryable
 //! state.
 //!
 //! This module owns the boundary between `winit`'s event model and the rest of
-//! the engine. For the keyboard it answers two questions each frame — *is this
-//! key held?* and *was this key just pressed?* — over a small, engine-owned
+//! the engine. For the keyboard it answers two questions each frame - *is this
+//! key held?* and *was this key just pressed?* - over a small, engine-owned
 //! [`Key`] vocabulary, so game and renderer code never has to name `winit`'s
 //! large `KeyCode` enum. For the mouse it records the last cursor position (in
 //! physical pixels) and a per-frame scroll accumulator. The `winit`→state
@@ -14,7 +14,7 @@
 //! It is deliberately **pure state**: no axes, no "camera moves left on `Left`"
 //! mapping, no reduction of `winit`'s `MouseScrollDelta` variants.
 //! Turning keys, cursor, and scroll into motion is game *meaning* and lives in
-//! the `sample` crate — mirroring how `assets` stays free of `wgpu`. This module
+//! the `sample` crate - mirroring how `assets` stays free of `wgpu`. This module
 //! only records which of *our* keys are down, where the cursor last was, and how
 //! far it has scrolled this frame.
 //!
@@ -169,7 +169,7 @@ impl InputState {
     }
 
     /// Returns `true` if `key` became held since the last
-    /// [`end_frame`](Self::end_frame) — an edge, not a level.
+    /// [`end_frame`](Self::end_frame) - an edge, not a level.
     pub fn just_pressed(&self, key: Key) -> bool {
         self.just_pressed.contains(&key)
     }
@@ -177,7 +177,7 @@ impl InputState {
     /// Records the last known cursor position, in physical pixels.
     ///
     /// Fed from `winit`'s `CursorMoved` event (the sample passes
-    /// `position.x as f32, position.y as f32`). Purely stored — this module
+    /// `position.x as f32, position.y as f32`). Purely stored - this module
     /// attaches no meaning to the coordinates.
     pub fn set_cursor(&mut self, x: f32, y: f32) {
         self.cursor = Some((x, y));
@@ -199,7 +199,7 @@ impl InputState {
     }
 
     /// Returns the scroll accumulated since the last
-    /// [`end_frame`](Self::end_frame) — a per-frame edge, not a running level.
+    /// [`end_frame`](Self::end_frame) - a per-frame edge, not a running level.
     pub fn scroll(&self) -> f32 {
         self.scroll
     }

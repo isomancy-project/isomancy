@@ -1,4 +1,4 @@
-# gitlint configuration — https://jorisroovers.com/gitlint/
+# gitlint configuration - https://jorisroovers.com/gitlint/
 # Run:  gitlint            (lint the last commit)
 #       gitlint --commits origin/main..HEAD
 

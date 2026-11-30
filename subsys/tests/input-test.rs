@@ -1,7 +1,7 @@
 //! Integration tests for the `input` subsystem.
 //!
-//! These exercise the two pure pieces of the module — [`map_keycode`] and
-//! [`InputState::apply`] — which is the whole point of splitting the logic that
+//! These exercise the two pure pieces of the module - [`map_keycode`] and
+//! [`InputState::apply`] - which is the whole point of splitting the logic that
 //! way: `winit`'s `KeyEvent` is `#[non_exhaustive]` and can't be constructed
 //! here, but `KeyCode` variants can, and `apply` needs no `winit` at all.
 

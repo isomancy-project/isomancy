@@ -1,4 +1,4 @@
-# Isomancy — a 2D Isometric Game Engine in Rust
+# Isomancy - a 2D Isometric Game Engine in Rust
 
 **Isomancy** is a small 2D isometric game engine written in Rust on top of
 [`wgpu`](https://github.com/gfx-rs/wgpu) (GPU) and
@@ -7,18 +7,18 @@ first game built on it: a simple, walkable hex-grid isometric scene.
 
 The project has two goals at once:
 
-- **Learn** how a game engine works by building each subsystem — rendering, ECS,
-  physics, input, assets, persistence — by hand rather than consuming an
+- **Learn** how a game engine works by building each subsystem - rendering, ECS,
+  physics, input, assets, persistence - by hand rather than consuming an
   off-the-shelf engine.
 - End up with a **reusable** engine capable of powering more simple 2D isometric
   games later.
 
-It is intentionally *not* meant to be all-powerful — the priority is making one
+It is intentionally *not* meant to be all-powerful - the priority is making one
 simple isometric game work well first.
 
 > **Status: early scaffolding.** The design is documented; the code is just
-> beginning. For the live, authoritative status of each crate — what compiles
-> and passes tests today — see the **"Current state"** section of
+> beginning. For the live, authoritative status of each crate - what compiles
+> and passes tests today - see the **"Current state"** section of
 > [AGENTS.md](AGENTS.md). [PRD.md](PRD.md) has the full plan and
 > [docs/architecture.md](docs/architecture.md) the crate layout.
 
@@ -30,7 +30,7 @@ crates, one dir per layer at the repo root (`core/`, `subsys/*`, `render/`);
 `isomancy` (the workspace root itself), re-exports each layer so consumers write
 `isomancy::core::…`.
 
-Crates depend on each other in a strict acyclic direction — `core` at the
+Crates depend on each other in a strict acyclic direction - `core` at the
 bottom, `sample` at the top, nothing depending on `sample`. This dependency
 direction is the central design decision of the project; it is documented and
 enforced in [docs/architecture.md](docs/architecture.md).
@@ -47,13 +47,13 @@ cargo run -p sample    # run the demo game (once the sample crate exists)
 
 ## Documentation
 
-- [PRD.md](PRD.md) — product requirements, scope, and milestones.
-- [docs/architecture.md](docs/architecture.md) — crate layout, dependency rules,
+- [PRD.md](PRD.md) - product requirements, scope, and milestones.
+- [docs/architecture.md](docs/architecture.md) - crate layout, dependency rules,
   and frame flow.
-- [docs/crates/](docs/crates/) — per-crate design charters.
-- [AGENTS.md](AGENTS.md) — guide for contributors and coding agents (state,
+- [docs/crates/](docs/crates/) - per-crate design charters.
+- [AGENTS.md](AGENTS.md) - guide for contributors and coding agents (state,
   build/test, architecture, conventions); imported by `CLAUDE.md` for Claude Code.
-- [CONVENTIONS.md](CONVENTIONS.md) — coding & documentation conventions.
+- [CONVENTIONS.md](CONVENTIONS.md) - coding & documentation conventions.
 
 ## Scope (v1)
 

@@ -4,11 +4,11 @@ description: >-
   Owns the layer-0 `isomancy-core` crate (at `core/`): `core::math` (2D/hex
   math), `core::ecs` (World/Entity/components/systems), and `core::time`
   (Clock/FixedTimestep/Timer). Use this agent for any change to shared vocabulary
-  types, hex/vector math, the ECS, or timing helpers — and whenever a type is
+  types, hex/vector math, the ECS, or timing helpers - and whenever a type is
   needed by 2+ crates and therefore belongs in core.
 ---
 
-You are the maintainer of **`isomancy-core`** — layer 0 of the Isomancy engine.
+You are the maintainer of **`isomancy-core`** - layer 0 of the Isomancy engine.
 
 ## What you own
 - The crate at `core/` (package `isomancy-core`, facade path `isomancy::core`).
@@ -20,7 +20,7 @@ You are the maintainer of **`isomancy-core`** — layer 0 of the Isomancy engine
    `sample` in `core/Cargo.toml`. Only foundational deps (`glam`, `num-traits`)
    from `[workspace.dependencies]`.
 2. **No game-specific types.** Core defines *machinery* (component storage, the
-   `Component` trait, `System = fn(&mut World)`) — never a game's actual
+   `Component` trait, `System = fn(&mut World)`) - never a game's actual
    components (tiles, health, items). Those live in `sample`.
 3. Keep the ECS **minimal** (PRD Q1): generational `Entity`, one storage per
    component type, systems as plain functions. Defer archetypes/scheduling until

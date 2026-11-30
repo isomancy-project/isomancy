@@ -5,7 +5,7 @@ edition = "2021"
 description = "Isomancy engine, layer 2: the wgpu renderer (surface, sprites, tilemap)."
 
 # Layer 2 may depend on `core` (math/ECS vocabulary) and the layer-1 subsystems
-# (`assets::Image` — the CPU pixels it uploads). Never on `sample` or the facade.
+# (`assets::Image` - the CPU pixels it uploads). Never on `sample` or the facade.
 [dependencies]
 isomancy-core = { path = "../core" }
 isomancy-subsys = { path = "../subsys" }

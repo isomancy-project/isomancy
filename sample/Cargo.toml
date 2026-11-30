@@ -6,7 +6,7 @@ description = "Isomancy demo game (layer 3): owns the winit loop; nothing depend
 
 # The composition root reaches the engine through the `isomancy` facade, and owns
 # the `winit` event loop / window directly (architecture rule 5). It never names
-# `wgpu` — the renderer keeps that behind its own API.
+# `wgpu` - the renderer keeps that behind its own API.
 [dependencies]
 isomancy = { path = ".." }
 winit.workspace = true

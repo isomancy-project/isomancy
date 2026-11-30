@@ -1,4 +1,4 @@
-# Charter — the `input` subsystem (`isomancy::subsys::input`)
+# Charter - the `input` subsystem (`isomancy::subsys::input`)
 
 **Status:** Draft · **Date:** 2026-07-22 · Part of [architecture.md](../architecture.md)
 
@@ -16,7 +16,7 @@ nothing sideways (layout and rules:
 
 ## Responsibility (the one job)
 
-`input` turns **`winit` keyboard and mouse events into queryable state** — the
+`input` turns **`winit` keyboard and mouse events into queryable state** - the
 boundary between `winit`'s event stream and the rest of the engine. It is built
 just-in-time: the first consumer is milestone 4 ("input + movement"), which needs
 to know, each frame, *which keys are held* (to move a character), *which were
@@ -24,7 +24,7 @@ just pressed* (edge actions), *where the cursor is* (to aim), and *how far the
 wheel scrolled this frame* (to zoom). So today the module answers exactly those
 questions and no more.
 
-The load-bearing design line, mirroring `assets`: **`input` is pure state — it
+The load-bearing design line, mirroring `assets`: **`input` is pure state - it
 never touches `glam` and never maps a key, cursor, or scroll to a motion.** It
 records which of the engine's own [`Key`]s are down, where the cursor last was
 (physical pixels), and how far the wheel has scrolled since the last frame;
@@ -39,7 +39,7 @@ inputs to actions without the subsystem having an opinion.
 the handful of keys the engine cares about as a small engine-owned enum, `Key`
 (`Up`/`Down`/`Left`/`Right`, `W`/`A`/`S`/`D`, `Plus`/`Minus`). Game and renderer
 code match on `Key`, never on `KeyCode`, so `winit`'s vocabulary stops at this
-module — the same containment `assets` gives `wgpu`. Grow `Key` as consumers ask
+module - the same containment `assets` gives `wgpu`. Grow `Key` as consumers ask
 for more keys.
 
 ## Why the logic is split (testability)
@@ -48,14 +48,14 @@ for more keys.
 so the `winit`-facing surface is kept as thin as possible and the real logic is
 factored into two pure, unit-testable pieces:
 
-- `map_keycode(KeyCode) -> Option<Key>` — a pure lookup (`KeyCode` variants *are*
+- `map_keycode(KeyCode) -> Option<Key>` - a pure lookup (`KeyCode` variants *are*
   constructible in tests), returning `None` for keys the engine ignores.
-- `InputState::apply(key, pressed)` — the pure state transition: a press marks
+- `InputState::apply(key, pressed)` - the pure state transition: a press marks
   the key held and, if newly down, records it in the "just pressed" edge set; a
   release clears it.
-- `InputState::process_key(&KeyEvent)` — the only `winit`-shaped method: it
+- `InputState::process_key(&KeyEvent)` - the only `winit`-shaped method: it
   unwraps the physical key, runs it through `map_keycode`, and forwards to
-  `apply`. It carries no logic worth testing, which is the point — everything
+  `apply`. It carries no logic worth testing, which is the point - everything
   testable sits below it.
 
 `is_held` / `just_pressed` read the state; `end_frame` (called once per frame,
@@ -66,22 +66,22 @@ frame*.
 The mouse rides the same `winit`→state boundary and stays just as thin:
 `sample` forwards `winit`'s `CursorMoved` to `set_cursor(x, y)` and `MouseWheel`
 to `add_scroll(delta)`. `cursor` reads back the last position (or `None` until the
-mouse has moved) and `scroll` the per-frame total — both plain state, no `glam`.
+mouse has moved) and `scroll` the per-frame total - both plain state, no `glam`.
 
 ## Explicitly NOT `input`'s job
 
-- **No motion / no `glam`** — it does not turn keys, the cursor, or scroll into
+- **No motion / no `glam`** - it does not turn keys, the cursor, or scroll into
   vectors, camera moves, or actions. Input→meaning mapping lives in `sample`
   (which un-projects the cursor through the `Camera` and scales scroll into zoom).
-- **No windowing or event loop** — it consumes `winit` *events* handed to it;
+- **No windowing or event loop** - it consumes `winit` *events* handed to it;
   `sample` owns the loop and the `Window` (architecture rule 5).
-- **No game rules** — it reports device state, not what the game does with it.
+- **No game rules** - it reports device state, not what the game does with it.
 
-## Public API surface (sketch — will evolve)
+## Public API surface (sketch - will evolve)
 
-- `Key` — the engine's small keyboard vocabulary (see above).
-- `map_keycode(code) -> Option<Key>` — pure `KeyCode` → `Key` lookup.
-- `InputState` — `new()`; `apply(key, pressed)` (testable core);
+- `Key` - the engine's small keyboard vocabulary (see above).
+- `map_keycode(code) -> Option<Key>` - pure `KeyCode` → `Key` lookup.
+- `InputState` - `new()`; `apply(key, pressed)` (testable core);
   `process_key(&KeyEvent)` (thin `winit` adapter); `is_held(key)`;
   `just_pressed(key)`; mouse state `set_cursor(x, y)` / `cursor() -> Option<(f32,
   f32)>` and `add_scroll(delta)` / `scroll() -> f32`; `end_frame()` (ages out
@@ -92,30 +92,30 @@ mouse has moved) and `scroll` the per-frame total — both plain state, no `glam
 - **Internal:** *none yet.* Pure keyboard state needs nothing from `core`. Add
   `isomancy-core` the moment a real consumer appears (e.g. mapping input onto
   `core` math or component types), not before.
-- **External (v1):** `winit`, pinned in `[workspace.dependencies]` — the module
+- **External (v1):** `winit`, pinned in `[workspace.dependencies]` - the module
   names `winit`'s `KeyCode`/`KeyEvent`/`ElementState` types only, and never opens
   a window. (The architecture table sanctions `winit` as `input`'s external dep.)
 
 ## Out of scope (v1)
 
-- **Mouse buttons & tile picking** — cursor position and per-frame scroll are now
+- **Mouse buttons & tile picking** - cursor position and per-frame scroll are now
   recorded (above), but button state and screen↔world *tile picking* are still
   out; picking may pull a minimal transform into `core` (see render RN1, and the
-  `Camera::screen_to_ground` un-project `sample` uses today for aiming).
+  `Camera::pixel_to_world` un-project `sample` uses today for aiming).
 - **Gamepad / other devices**, and **text / IME input**.
-- **Rebindable bindings / action maps** — `Key`→action is the game's concern for
+- **Rebindable bindings / action maps** - `Key`→action is the game's concern for
   now; a reusable binding layer waits for a real reuse story.
-- **`just_pressed` release edges** (a `just_released`) and repeat handling — add
+- **`just_pressed` release edges** (a `just_released`) and repeat handling - add
   when a consumer needs them.
 
 ## Open questions (`input`-specific)
 
-- **IN1 — Where does key→action mapping live?** Today in `sample`, inline. If a
+- **IN1 - Where does key→action mapping live?** Today in `sample`, inline. If a
   second consumer or a config-driven rebinding need appears, a small action-map
   layer could live here (still `glam`-free) or in `sample`; decide when the need
   is real, per "let the consumer drive the API."
-- **IN2 — Mouse & tile picking.** Cursor position and scroll now live here; what
+- **IN2 - Mouse & tile picking.** Cursor position and scroll now live here; what
   remains open is *tile picking* proper (screen→world onto a `HexVec`). It needs a
-  transform the `Camera` owns in `render` (`screen_to_ground` today); coordinate
+  transform the `Camera` owns in `render` (`pixel_to_world` today); coordinate
   with render RN1 on whether a minimal transform moves down to `core` when a
   second consumer appears.

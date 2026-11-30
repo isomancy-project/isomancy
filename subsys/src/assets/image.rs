@@ -1,10 +1,10 @@
-//! Decoded, CPU-side image sources — the pixels a renderer uploads to the GPU.
+//! Decoded, CPU-side image sources - the pixels a renderer uploads to the GPU.
 //!
 //! Layer 1 (`assets`) knows nothing about `wgpu`: it decodes a file on disk into
 //! a plain [`Image`] (RGBA8, row-major, top-left origin), and the renderer turns
 //! that into a GPU texture. Decoding is delegated to the `image` crate (PNG only
-//! for now — see the crate charter); everything the renderer needs to build a
-//! `wgpu::Texture` — dimensions plus tightly-packed bytes — is exposed here.
+//! for now - see the crate charter); everything the renderer needs to build a
+//! `wgpu::Texture` - dimensions plus tightly-packed bytes - is exposed here.
 
 use std::error::Error;
 use std::fmt;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// A decoded RGBA8 image held in main memory.
 ///
 /// The pixels are row-major from the top-left, four bytes per pixel in
-/// `R, G, B, A` order, with no row padding — so [`pixels`](Image::pixels) is
+/// `R, G, B, A` order, with no row padding - so [`pixels`](Image::pixels) is
 /// exactly `width * height * 4` bytes. That is the layout `wgpu` wants for a
 /// texture upload, so the renderer can copy [`pixels`](Image::pixels) straight
 /// into a texture of [`dimensions`](Image::dimensions).
@@ -27,7 +27,7 @@ pub struct Image {
 impl Image {
     /// Load and decode an image file from disk into RGBA8.
     ///
-    /// Reads the bytes at `path`, then decodes them — the format is inferred
+    /// Reads the bytes at `path`, then decodes them - the format is inferred
     /// from the file *contents*, not its extension. Any source color format is
     /// converted to RGBA8.
     ///
@@ -55,7 +55,7 @@ impl Image {
         })
     }
 
-    /// Wrap raw RGBA8 pixels already in memory — procedurally generated, or
+    /// Wrap raw RGBA8 pixels already in memory - procedurally generated, or
     /// decoded elsewhere.
     ///
     /// # Errors
@@ -95,13 +95,13 @@ impl Image {
         (self.width, self.height)
     }
 
-    /// The RGBA8 bytes, tightly packed — `width * height * 4` long.
+    /// The RGBA8 bytes, tightly packed - `width * height * 4` long.
     #[must_use]
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
 
-    /// Bytes per row — `width * 4`. Convenient for a `wgpu` texture upload's
+    /// Bytes per row - `width * 4`. Convenient for a `wgpu` texture upload's
     /// `bytes_per_row`.
     #[must_use]
     pub fn bytes_per_row(&self) -> u32 {

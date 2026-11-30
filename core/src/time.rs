@@ -1,4 +1,4 @@
-//! Time — a wall-clock [`Clock`], a [`FixedTimestep`] accumulator, and a
+//! Time - a wall-clock [`Clock`], a [`FixedTimestep`] accumulator, and a
 //! poll-based [`Timer`].
 //!
 //! Timing helpers, no loop. Following architecture rule 5, `game` owns the
@@ -6,7 +6,7 @@
 //! `Clock` and `FixedTimestep` are meant to be used together, in the "fix your
 //! timestep" pattern:
 //!
-//! - [`Clock`] measures **variable** real frame time — the delta a renderer or
+//! - [`Clock`] measures **variable** real frame time - the delta a renderer or
 //!   UI should move by, and the total elapsed since start.
 //! - [`FixedTimestep`] soaks up that variable delta and doles it back out in
 //!   **fixed**-size steps, so physics / game logic advance at a constant,
@@ -71,7 +71,7 @@ impl Clock {
         delta
     }
 
-    /// Advances by an explicit `delta` without reading the wall clock — for
+    /// Advances by an explicit `delta` without reading the wall clock - for
     /// deterministic loops, tests and replays. Resets the `tick` baseline to
     /// *now*, so the two paths can be mixed without double-counting the gap.
     pub fn advance(&mut self, delta: Duration) {
@@ -95,14 +95,14 @@ impl Clock {
         self.elapsed
     }
 
-    /// [`delta`](Clock::delta) as fractional seconds — the convenient form for
+    /// [`delta`](Clock::delta) as fractional seconds - the convenient form for
     /// `f32` world math.
     pub fn delta_secs(&self) -> f32 {
         self.delta.as_secs_f32()
     }
 
     /// [`elapsed`](Clock::elapsed) as fractional seconds. Prefer
-    /// [`elapsed`](Clock::elapsed) for long-running precision — `f32` seconds
+    /// [`elapsed`](Clock::elapsed) for long-running precision - `f32` seconds
     /// coarsens after a few hours.
     pub fn elapsed_secs(&self) -> f32 {
         self.elapsed.as_secs_f32()
@@ -133,7 +133,7 @@ impl Default for Clock {
 /// ```
 ///
 /// A frame that stalls (a breakpoint, a slow load) would otherwise pile up more
-/// time than the simulation can ever catch up on — each recovery step falling
+/// time than the simulation can ever catch up on - each recovery step falling
 /// further behind, the "spiral of death". [`accumulate`](FixedTimestep::accumulate)
 /// clamps the backlog at [`max_accumulated`](FixedTimestep::max_accumulated) to
 /// bound it; the excess is simply dropped (the sim briefly runs in slow motion
@@ -153,7 +153,7 @@ impl FixedTimestep {
     /// A fixed step of `step` real time per simulation update.
     ///
     /// # Panics
-    /// If `step` is zero — [`step`](FixedTimestep::step) would never drain and
+    /// If `step` is zero - [`step`](FixedTimestep::step) would never drain and
     /// [`alpha`](FixedTimestep::alpha) would divide by zero.
     pub fn new(step: Duration) -> Self {
         assert!(!step.is_zero(), "fixed timestep must be non-zero");
@@ -184,7 +184,7 @@ impl FixedTimestep {
         self
     }
 
-    /// The fixed step size — the exact delta every [`step`](FixedTimestep::step)
+    /// The fixed step size - the exact delta every [`step`](FixedTimestep::step)
     /// hands back.
     pub fn step_size(&self) -> Duration {
         self.step
@@ -223,7 +223,7 @@ impl FixedTimestep {
         }
     }
 
-    /// How far into the next step the leftover backlog reaches, in `[0, 1)` —
+    /// How far into the next step the leftover backlog reaches, in `[0, 1)` -
     /// the interpolation factor for rendering between the last two fixed
     /// states, so motion looks smooth even though the sim ticks in discrete
     /// steps. Read it after draining [`step`](FixedTimestep::step)s.
@@ -240,13 +240,13 @@ pub enum TimerMode {
     /// a one-shot delay).
     Once,
     /// Restarts on every completion, carrying the overshoot into the next
-    /// cycle (a periodic tick — spawn cadence, animation frames).
+    /// cycle (a periodic tick - spawn cadence, animation frames).
     Repeating,
 }
 
 /// A poll-based countdown. Advance it with [`tick`](Timer::tick) each update
 /// (using the **fixed** `dt`, so it counts down deterministically) and *read*
-/// whether it finished — it never runs a callback and never touches the loop.
+/// whether it finished - it never runs a callback and never touches the loop.
 ///
 /// This is the generic value behind game-side timers like cooldowns; the
 /// cooldown *component* itself lives in `game` (layer 0 holds no game types),
@@ -279,7 +279,7 @@ impl Timer {
     /// A timer of length `duration` in the given `mode`.
     ///
     /// # Panics
-    /// If `duration` is zero — a zero-length `Repeating` timer would complete
+    /// If `duration` is zero - a zero-length `Repeating` timer would complete
     /// unbounded cycles per tick.
     pub fn new(duration: Duration, mode: TimerMode) -> Self {
         assert!(!duration.is_zero(), "timer duration must be non-zero");
@@ -342,7 +342,7 @@ impl Timer {
     }
 
     /// Whether the most recent [`tick`](Timer::tick) completed at least one
-    /// cycle — the edge to react on (fire the effect, emit the tick). True for
+    /// cycle - the edge to react on (fire the effect, emit the tick). True for
     /// exactly one tick per completion, either mode.
     pub fn just_finished(&self) -> bool {
         self.times_finished_this_tick > 0
@@ -360,7 +360,7 @@ impl Timer {
         }
     }
 
-    /// Whole cycles completed during the most recent [`tick`](Timer::tick) —
+    /// Whole cycles completed during the most recent [`tick`](Timer::tick) -
     /// usually 0 or 1, but more when a large `delta` skips several
     /// `Repeating` cycles at once. Always ≤ 1 for [`Once`](TimerMode::Once).
     pub fn times_finished_this_tick(&self) -> u32 {
@@ -373,12 +373,12 @@ impl Timer {
         self.elapsed
     }
 
-    /// Time left in the current cycle (`duration − elapsed`, saturating).
+    /// Time left in the current cycle (`duration - elapsed`, saturating).
     pub fn remaining(&self) -> Duration {
         self.duration.saturating_sub(self.elapsed)
     }
 
-    /// Progress through the current cycle in `[0, 1]` — the value to drive a
+    /// Progress through the current cycle in `[0, 1]` - the value to drive a
     /// cooldown sweep or fade from.
     pub fn fraction(&self) -> f32 {
         self.elapsed.as_secs_f32() / self.duration.as_secs_f32()
