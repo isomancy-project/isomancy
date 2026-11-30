@@ -42,3 +42,7 @@ bytemuck = { version = "1.25.2", features = ["derive", "min_const_generics"] }
 [workspace.lints.clippy]
 too_many_lines = "warn"    # entity length: ~100 lines per function/method
 excessive_nesting = "warn" # nesting depth: extract rather than indent deeper
+
+# Generate LaTeX-style math expressions.
+[package.metadata.docs.rs]
+rustdoc-args = ["--html-in-header", "katex-header.html"]
