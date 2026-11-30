@@ -5,6 +5,7 @@ edition = "2021"
 description = "Isomancy engine, layer 0: ECS, hex/2D math, and timing."
 
 [dependencies]
+bytemuck.workspace = true
 delegate.workspace = true
 num-traits.workspace = true
 

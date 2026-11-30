@@ -35,7 +35,7 @@ image = { version = "0.25.5", default-features = false, features = ["png"] }
 wgpu = "30.0.0"
 winit = "0.30"
 pollster = "1.0.1"
-bytemuck = { version = "1.25.2", features = ["derive"] }
+bytemuck = { version = "1.25.2", features = ["derive", "min_const_generics"] }
 
 # House coding rules, machine-checked at `warn` (see CONVENTIONS.md). Crates opt
 # in with `[lints] workspace = true`. Thresholds live in clippy.toml.
