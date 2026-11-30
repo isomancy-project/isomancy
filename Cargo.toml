@@ -10,6 +10,7 @@ description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella f
 isomancy-core = { path = "core" }
 isomancy-subsys = { path = "subsys" }
 isomancy-renderer = { path = "render" }
+isomancy-math.workspace = true
 
 [workspace]
 resolver = "2"
@@ -24,8 +25,9 @@ members = ["core", "subsys", "render", "sample"]
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
 [workspace.dependencies]
-delegate = "0.13.5"
-num-traits = "0.2.19"
+# Keep the URL and tag here only. Cargo treats a different URL or tag as a
+# different crate, whose types are incompatible.
+isomancy-math = { git = "https://github.com/isomancy-project/math", tag = "v0.1.0" }
 # Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
 # are PNG). Add formats to `features` here when a game needs them.
 image = { version = "0.25.5", default-features = false, features = ["png"] }

@@ -13,7 +13,7 @@
 
 use super::{PixelPoint, PixelSpace, WorldPoint, WorldSpace, WorldVector};
 use bytemuck::{Pod, Zeroable};
-use isomancy_core::math::{
+use isomancy_math::{
     consts::{FRAC_1_SQRT_3, FRAC_2_SQRT_3, SQRT_FRAC_2_3},
     ConstZero, Dot, Matrix, Space, Transform,
 };

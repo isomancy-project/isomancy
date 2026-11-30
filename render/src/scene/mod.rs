@@ -2,9 +2,8 @@
 //!
 //! This is the M3 tilemap grown into real 3D geometry. Every entity with a
 //! [`Shape`] is one drawable - a mesh ([`ShapeKind`]) placed by a model matrix
-//! and tinted a flat [`Shape::color`]. Drawables are positioned by an **`FHex`**
-//! (a smoothly-moving actor) if present, else an **`IHex`** (a fixed tile); both
-//! project through the same `core::math` path. Occlusion is no longer a CPU
+//! and tinted a flat [`Shape::color`]. Tiles and actors are both positioned by
+//! a [`WorldPoint`]. Occlusion is no longer a CPU
 //! painter's sort - a real depth buffer resolves it, so instances are uploaded in
 //! any order and the GPU keeps the nearest fragment.
 //!
@@ -29,7 +28,7 @@
 
 use bytemuck::{Pod, Zeroable};
 use isomancy_core::ecs::World;
-use isomancy_core::math::{Dot, Matrix, Rotation3D};
+use isomancy_math::{Dot, Matrix, Rotation3D};
 use wgpu::util::DeviceExt;
 
 use crate::mesh::{self, Vertex};

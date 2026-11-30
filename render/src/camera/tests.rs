@@ -3,7 +3,7 @@
 //! Clip space is `wgpu`'s: x right and y up in `[-1, 1]`, and depth in `[0, 1]`
 //! growing away from the viewer.
 
-use isomancy_core::math::{OrthSpace, Vector};
+use isomancy_math::{OrthSpace, Vector};
 
 use super::*;
 

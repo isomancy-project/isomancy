@@ -4,7 +4,9 @@
 //! and the umbrella facade over its layered crates. Depend on this one crate
 //! and reach each engine layer by name:
 //!
-//! - [`core`] - layer 0: ECS, hex/2D math, timing (`isomancy-core`).
+//! - [`math`] - vectors, matrices and transforms with compile-time checked
+//!   spaces (`isomancy-math`, a separate project).
+//! - [`core`] - layer 0: ECS and timing (`isomancy-core`).
 //! - [`subsys`] - layer 1: engine subsystems; today `assets` (sprite decoding),
 //!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
 //! - [`render`] - layer 2: `wgpu` drawing - surface/device setup and sprites
@@ -14,7 +16,7 @@
 //! built (see `docs/architecture.md`).
 //!
 //! ```
-//! use isomancy::core::math::{HexSpace3D, Vector};
+//! use isomancy::math::{HexSpace3D, Vector};
 //!
 //! // One step along q plus one along r is a single unit hex step.
 //! let step = Vector::<HexSpace3D, 3>::new(1.0, 1.0, 0.0);
@@ -27,6 +29,8 @@
 //! crates depend on one another **directly** - e.g. `renderer` → `isomancy-core`,
 //! not `renderer` → `isomancy`. The facade sits just below `sample` in the
 //! layering; routing an engine crate through it would form a dependency cycle.
+
+pub use isomancy_math as math;
 
 pub use isomancy_core as core;
 

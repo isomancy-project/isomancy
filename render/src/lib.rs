@@ -9,9 +9,8 @@
 //! window to [`Renderer::new`], then calls [`Renderer::resize`] and
 //! [`Renderer::render`] in response to events (architecture rule 5). Each frame
 //! it passes the [`isomancy_core::ecs::World`] and a [`Camera`]; the renderer
-//! reads the drawables (entities with a [`Shape`], positioned by an `IHex` for
-//! tiles or an `FHex` for smoothly-moving actors, optionally yawed by a
-//! [`Facing`]) and draws each as a flat-shaded 3D mesh. A per-actor
+//! reads the drawables (entities with a [`Shape`], positioned by a
+//! [`WorldPoint`], optionally yawed by a [`Facing`]) and draws each as a flat-shaded 3D mesh. A per-actor
 //! [`Visibility`] policy drives the see-through ghost pass; occlusion itself is
 //! resolved by a depth buffer.
 //!
@@ -30,7 +29,7 @@ mod scene;
 
 use bytemuck::{Pod, Zeroable};
 pub use camera::Camera;
-use isomancy_core::math::{
+use isomancy_math::{
     HexSpace2D, HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector,
 };
 pub use renderer::{Renderer, RendererError};

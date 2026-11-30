@@ -1,7 +1,7 @@
 //! Tests for the game rules that need neither a window nor a GPU.
 
-use isomancy::core::math::consts::{FRAC_PI_4, TAU};
-use isomancy::core::math::{Dot, Matrix, OrthSpace, Transform, Vector};
+use isomancy::math::consts::{FRAC_PI_4, TAU};
+use isomancy::math::{Dot, Matrix, OrthSpace, Transform, Vector};
 use isomancy::render::{surface_height, WorldSpace};
 
 use super::*;

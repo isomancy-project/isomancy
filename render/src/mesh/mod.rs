@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use bytemuck::{Pod, Zeroable};
-use isomancy_core::math::{
+use isomancy_math::{
     consts::{FRAC_2_SQRT_3, FRAC_PI_3, FRAC_PI_6, GOLDEN_RATIO, TAU},
     ConstZero, Dot, Matrix, OrthSpace, Rotation3D, Transform, Vector,
 };
@@ -81,7 +81,7 @@ fn from_reference(x: f32, y: f32, z: f32) -> WorldVector {
 
 /// The hexagonal footprint with **inradius** `radius` (center to side) in grid
 /// units. Corners are counter-clockwise from 30° in 60° steps.
-/// Matching [core](isomancy_core::math)'s hex basis, so a horizontal neighbour sits
+/// Matching [`isomancy_math`]'s hex basis, so a horizontal neighbour sits
 /// across the vertical right edge.
 fn hex_corners(radius: f32) -> [WorldPoint; 6] {
     let mut corners = [WorldPoint::ZERO; 6];

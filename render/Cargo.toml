@@ -4,10 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "Isomancy engine, layer 2: the wgpu renderer (surface, sprites, tilemap)."
 
-# Layer 2 may depend on `core` (math/ECS vocabulary) and the layer-1 subsystems
+# Layer 2 may depend on `core` (ECS), `isomancy-math` and the layer-1 subsystems
 # (`assets::Image` - the CPU pixels it uploads). Never on `sample` or the facade.
 [dependencies]
 isomancy-core = { path = "../core" }
+isomancy-math.workspace = true
 isomancy-subsys = { path = "../subsys" }
 wgpu.workspace = true
 # The `Window` type the surface is built from; `sample` owns the event loop.

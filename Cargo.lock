@@ -646,6 +646,7 @@ name = "isomancy"
 version = "0.1.0"
 dependencies = [
  "isomancy-core",
+ "isomancy-math",
  "isomancy-renderer",
  "isomancy-subsys",
 ]
@@ -653,6 +654,11 @@ dependencies = [
 [[package]]
 name = "isomancy-core"
 version = "0.1.0"
+
+[[package]]
+name = "isomancy-math"
+version = "0.1.0"
+source = "git+https://github.com/isomancy-project/math?tag=v0.1.0#e22a99e3a81cf325654538a7d6da0440165fc65a"
 dependencies = [
  "bytemuck",
  "delegate",
@@ -665,6 +671,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "isomancy-core",
+ "isomancy-math",
  "isomancy-subsys",
  "pollster",
  "wgpu",

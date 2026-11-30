@@ -6,8 +6,8 @@
 //! that glides across the field under a mouse-aimed [`Marker`], a stationary NPC
 //! that demonstrates honest occlusion, and a following pan/zoom camera. It owns
 //! the `winit` event loop and window (architecture rule 5), builds the scene as
-//! entities in the `core` `World` (tiles carry an `IHex` position and a
-//! [`Shape`](isomancy::render::Shape); actors carry an `FHex` position instead),
+//! entities in the `core` `World` (tiles and actors both carry a
+//! [`WorldPoint`] position and a [`Shape`](isomancy::render::Shape)),
 //! and each frame steps the game then hands the `World` plus a
 //! [`Camera`](isomancy::render::Camera) to the renderer.
 //!
@@ -28,8 +28,8 @@ use std::f32::consts::FRAC_PI_4;
 use std::sync::Arc;
 
 use isomancy::core::ecs::{Entity, World};
-use isomancy::core::math::{ConstZero, HexSpace2D, Vector};
 use isomancy::core::time::Clock;
+use isomancy::math::{ConstZero, HexSpace2D, Vector};
 use isomancy::render::{
     surface_height, Camera, Facing, Renderer, RendererError, Shape, ShapeKind, Visibility,
     WorldPoint, WorldVector,

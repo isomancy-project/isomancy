@@ -6,7 +6,7 @@
 
 use std::sync::LazyLock;
 
-use isomancy_core::math::{OrthSpace, Transform, Vector};
+use isomancy_math::{OrthSpace, Transform, Vector};
 
 use super::*;
 use crate::renderer::create_depth_view;
