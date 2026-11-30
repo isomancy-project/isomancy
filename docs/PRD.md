@@ -1,18 +1,20 @@
-# 2D Isometric Game Engine (Rust) - Product Requirements Document
+# Isomancy: 2.5D Isometric Game Engine (Rust) - Product Requirements Document
 
-**Status:** Draft · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18
+**Status:** Approved · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18 ·
+**Updated:** 2026-11-30
 
 ## 1. Summary
 
-A 2D game engine written in Rust, built on top of the low-level `wgpu` (GPU) and
-`winit` (windowing) crates, together with a first game that runs on it: a simple
-isometric scene. The project has a dual purpose - to **learn** how a game engine
-works by building one, and to end up with a **reusable** engine capable of
-powering more 2D isometric games later. The engine is intentionally *not* meant
-to be all-powerful; it must work well for a simple isometric game first. The
-codebase is organized as a single Cargo workspace with internal crates split by
-subsystem, so subsystems have clean boundaries without the versioning overhead of
-separate published packages.
+An isometric 2.5D game engine written in Rust, built on top of the low-level
+`wgpu` (GPU) and `winit` (windowing) crates, together with a first game that
+runs on it: a small Minesweeper-style game with villages. The project has a dual
+purpose - to **learn** how a game engine works by building one, and to end up
+with a **reusable** engine for more 2.5D games later. The engine is
+intentionally *not* meant to be all-powerful: each game decides what the next
+version needs. Engine subsystems live in one Cargo workspace. The math library,
+`isomancy-math`, is a [separate
+project](https://github.com/isomancy-project/math), so it can also be used
+without the engine.
 
 ## 2. Problem statement
 
@@ -20,78 +22,104 @@ The author wants to genuinely understand game-engine internals - rendering,
 physics, ECS, input, asset handling - which is best learned by building rather
 than by consuming an off-the-shelf engine. At the same time, a throwaway
 one-off demo would waste that effort. The gap is: there is no engine the author
-both understands top-to-bottom *and* can reuse for future 2D isometric games.
+both understands top-to-bottom *and* can reuse for future 2.5D games.
 Doing nothing means either staying at the "consumer of engines" level (less
 learning) or repeatedly rewriting throwaway prototypes (no reuse). This project
 closes that gap by producing a small, well-factored engine and a proving-ground
 game in one effort.
 
-## 3. Goals & success metrics
+## 3. Goals and success metrics
 
-- **Learn engine architecture** → The author can explain and has personally
-  implemented each subsystem (rendering, ECS/core, physics, input, interaction,
-  assets); no subsystem is a black box.
-- **A working engine** → The v1 demo (see §5) runs and is playable, driven
-  entirely by the author's own engine crates on top of `wgpu`/`winit`.
-- **Reusability, demonstrated in principle** → Engine crates are separated from
-  the `game` crate, with the game depending on the engine (not vice versa), so a
-  second game could be started as a new crate against the same engine.
-- **Clean, non-tangled structure** → The project builds with a single
-  `cargo build`; engine crates compile and pass their own tests independently of
-  the game crate.
+- **Learn to build engines and games** → The author can explain each subsystem
+  and has implemented the core ones (see
+  [Constraints](#7-constraints-and-dependencies)).
+- **A complete v1 game** → All five levels of the [v1 game](#the-v1-game) can be
+  played from start to finish, saved and resumed, using the engine.
+- **Reusable for other projects** → The v1 game is its own project, created with
+  `isomancy new`. A second project with a different world space builds against
+  the same engine without changes to the engine's code.
+- **Clean structure** → The engine builds with a single `cargo build`, and its
+  crates pass their tests without the game.
 
-## 4. Target users & use cases
+## 4. Target users and use cases
 
 - **Primary user:** The author - as both the engine's developer and its first
   consumer (writing the first game against the engine's API).
-- **Secondary / future user:** A developer (possibly the author later) building
-  another simple 2D isometric game on top of the engine.
+- **Possible future users:** other developers making 2.5D games. Their needs do
+  not drive v1.
 - **Key scenarios:**
-  1. *Building the engine* - implement a subsystem in its crate, test it in
-     isolation, expose a clean API.
-  2. *Building a game on the engine* - the `game` crate consumes engine crates
-     to assemble a playable isometric scene from hand-authored level data.
-  3. *(Future)* Starting a second game as a new crate reusing the same engine.
+  1. *Starting a game* - install the CLI, create a project and define its world
+     space.
+  2. *Adding content* - convert the project's own meshes to its world space,
+     then load them with its sprites, sounds and level data.
+  3. *Building a game* - use the engine for drawing, movement, collisions,
+     interaction, levels, audio and saving, and keep the rules in the game.
+
+### Long-term direction
+
+These games guide the design, but add no v1 requirements:
+
+1. A 2.5D platformer.
+2. A tile-building game.
+3. A small action RPG.
+4. The final goal is a large single-player game. The player builds a world from
+   tiles, and each tile is a walkable map. They guide villages until these can
+   stand on their own and provide troops, and create the world's quests.
+   Computer-controlled characters secretly do the same: some are allies, while
+   others try to seize the player's world. The game also includes combat,
+   crafting, gathering, terrain shaping, humor, and both permanent and per-run
+   rewards. It all is part of a grander scheme, where a few patrons play a game
+   together and see who can win the contest for control, similar to the game
+   risk. The player is not introduced to this and the hidden quest is to lose
+   their patron's game without him noticing being sabotaged.
 
 ## 5. Scope
 
+### The v1 game
+
+In a hex-grid minefield, the player uncovers tiles by walking on them, with
+smooth movement and jumps. They also find a hidden village and bring
+collectibles to its NPCs. There are five small levels. Minefields are generated,
+while the villages and NPCs are made by hand. The rules are in the [v1
+design](superpowers/specs/2026-11-30-v1-design.md#game-rules), and move to the
+game's own PRD when its project is created.
+
 ### In scope (v1)
 
-- **Rendering** - sprite drawing via `wgpu`; hex-grid tilemap rendering
-  (isometric / 2.5D projection) with correct depth / draw-order sorting.
-- **Core** - an Entity–Component–System (ECS) model, math utilities, and a game
-  loop with timing (fixed/variable update).
-- **Physics** - basic dynamics (velocity, acceleration, friction and/or
-  gravity) plus collision detection and resolution against walls/obstacles.
-- **Input** - keyboard and mouse input mapped from `winit` events into an
-  engine-level input abstraction.
-- **Interaction system** - the player can interact with at least one object in
-  the world (e.g. collect an item, open a door).
-- **Assets** - loading of sprites / texture atlases and hand-authored level data
-  (data files, not a visual editor).
-- **Persistence** - serialize the current game/world state to disk and restore
-  it, so a session can be saved and resumed. Generic engine capability; *what* a
-  given game chooses to persist is the game's concern.
-- **Workspace structure** - a single Cargo workspace with internal, path-linked
-  crates split by subsystem, plus a separate `game` crate. Crate layout and the
-  enforced dependency direction are defined in
-  [docs/architecture.md](docs/architecture.md); per-crate charters live in
-  [docs/crates/](docs/crates/).
+- **Project setup:** a setup script, a CLI and a crate with each project's
+  shared definitions (R22-R25, R38, R40-R41).
+- **Rendering:** meshes supplied by the project, sprites, text and a fixed
+  isometric camera (R1-R3, R19-R21, R26-R33, R39).
+- **Core and math:** ECS, timing, game rules that run without a window, and
+  `isomancy-math` (R4-R6, R34).
+- **Gameplay:** physics, input, interaction, cutscenes and multiple levels
+  (R7-R11, R35-R36).
+- **Content and saving:** assets, hand-made level data, audio, and saving and
+  loading (R12-R13, R17-R18, R37).
+
+### Deferred
+
+These are not part of v1, but v1 should not make them unnecessarily hard to add:
+
+- Map and tile generation in the engine, blending one tile into another, and
+  tile shapes other than hexagons. The v1 game generates its own minefields.
+- Other camera angles, which the platformer may need.
+- Skeletal animation.
+- World streaming, AI factions, combat and crafting.
+- Windows support for the setup script.
+- `isomancy build` and `isomancy run`. For now, projects use Cargo directly.
 
 ### Out of scope / non-goals (v1)
 
 - **Networking / multiplayer** - single-player, local only.
-- **Editor / visual tooling** - levels are hand-authored as data files; no GUI
-  level editor for v1.
-- **Audio** - deferred; isolated enough to add cleanly in a later version.
-- **Scripting layer** (Lua/embedded runtime) - game logic is written in Rust for
-  v1; embedding a scripting runtime is a large detour for a first Rust project.
-- **3D rendering** - 2D isometric only.
-- **Truly-from-scratch lower layers** - the project builds on `wgpu` and
-  `winit`; writing raw Vulkan/OpenGL bindings or OS windowing is explicitly not a
-  goal.
-- **A large or "complete" polished game** - the v1 game is a proving-ground
-  demo, not a finished title with multiple levels and win/lose polish.
+- **Visual editor** - levels are made as data files or generated by the game.
+- **Scripting layer** - game logic is written in Rust.
+- **General 3D rendering** - no free camera, perspective or general 3D scene
+  graph. Meshes are only drawn in the fixed isometric view.
+- **Truly-from-scratch lower layers** - no raw Vulkan/OpenGL bindings or OS
+  windowing.
+- **Features no v1 requirement needs** - v1 is complete when the v1 game is, not
+  when the engine can do everything.
 
 ## 6. Requirements
 
@@ -100,12 +128,44 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 
 ### Rendering
 
-- R1 (Must) - The system shall open a window and render sprites via `wgpu`.
-- R2 (Must) - The system shall render a hex-grid tilemap in isometric / 2.5D
-  projection with correct depth/draw ordering so entities occlude/are occluded
-  consistently with their grid position.
+- R1 (Must) - The system shall open a window and render textured sprites via
+  `wgpu`.
+- R2 (Must) - The system shall render terrain and entities so that they hide
+  each other correctly for their positions in the world.
 - R3 (Should) - The system shall support a texture atlas / sprite sheet so many
   sprites share GPU resources.
+- R19 (Must) - The system shall render 3D meshes with directional lighting, and
+  use depth testing to decide which surfaces are visible.
+- R20 (Must) - The system shall provide an isometric camera with a fixed viewing
+  angle that can pan and zoom.
+- R21 (Must) - The engine shall convert between world and screen coordinates.
+- R26 (Must) - The renderer shall not depend on a tile shape. Tile meshes,
+  neighbor rules, and finding the tile at a position shall be defined outside
+  it.
+- R27 (Must) - An entity's `z` shall be its real height. Drawing and physics
+  shall use the same value, with no hidden offset.
+- R28 (Must) - The system shall display text, including numbers, dialogue and
+  scores.
+
+### Meshes
+
+- R29 (Must) - Projects shall be able to supply their own meshes without
+  changing the engine. Meshes made for one game, such as houses, shall not be
+  part of the engine.
+- R30 (Must) - `isomancy convert <path to mesh>` shall convert a mesh from
+  orthogonal coordinates to the project's world space and save it in the
+  project's resources. The originals shall be kept. Without a path, the command
+  shall convert all of the project's meshes again.
+- R39 (Must) - Each converted mesh shall store the basis it was converted for.
+  If this differs from the basis of the project's world space, the project's
+  build shall fail, and so shall loading the mesh. The error shall name the mesh
+  and the command that converts it again.
+- R31 (Must) - Games shall be able to read and change a mesh's vertices while
+  running, and the changes shall be drawn.
+- R32 (Should) - The engine shall provide tools to build meshes, such as
+  extrusion, joining and calculating normals.
+- R33 (Should) - The engine shall provide a few basic shapes, such as a sphere
+  and prisms.
 
 ### Core
 
@@ -115,16 +175,24 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   per-type component storage, systems as functions).
 - R5 (Must) - The system shall run a game loop with a defined update/render
   cadence and frame timing.
-- R6 (Must) - The system shall provide 2D math utilities (vectors, and hex ↔
-  screen coordinate conversion using a defined hex coordinate system, e.g.
-  axial/cube).
+- R34 (Must) - Game rules shall be able to run without a window or GPU. Actions
+  such as moving and jumping shall be separate from input, so that NPCs can use
+  them too.
+
+### Math
+
+- R6 (Must) - The engine shall use a tagged release of `isomancy-math` and make
+  it available through the facade. The workspace shall build only one copy, so
+  all crates share the same types. The library's features are defined in the
+  [math PRD](https://github.com/isomancy-project/math/blob/master/docs/PRD.md#6-requirements).
 
 ### Physics
 
-- R7 (Must) - The system shall integrate basic dynamics: velocity and
-  acceleration, with friction and/or gravity.
-- R8 (Must) - The system shall detect collisions between the player and
-  walls/obstacles and resolve them so entities do not overlap solids.
+- R7 (Must) - The system shall provide smooth movement with velocity,
+  acceleration and gravity. It shall support jumps and report whether an entity
+  is on the ground.
+- R8 (Must) - The system shall stop characters from overlapping solid objects,
+  such as fences and buildings.
 
 ### Input
 
@@ -134,14 +202,24 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 
 ### Interaction
 
-- R11 (Must) - The system shall let the player interact with at least one world
-  object (e.g. collect an item or open a door), with observable result.
+- R11 (Must) - The system shall let characters interact with objects and other
+  characters, for example to collect items, talk to NPCs and deliver items.
 
-### Assets & data
+### Cutscenes and levels
+
+- R35 (Must) - The system shall play timed steps that can move the camera,
+  objects and characters, and lock player input. Skipping a cutscene shall leave
+  the game in the same state as watching it.
+- R36 (Must) - Games shall be able to restart a level or switch to another one.
+  Progress that carries over shall be stored separately from the current level.
+
+### Assets, data and audio
 
 - R12 (Must) - The system shall load sprite/atlas assets from disk.
-- R13 (Must) - The system shall load a hand-authored level (tilemap + object
-  placement) from a data file.
+- R13 (Must) - The system shall load hand-made level content, such as a village
+  and its NPCs, from data files. Games shall be able to place it in a generated
+  map.
+- R37 (Must) - The system shall play sound effects and looping music.
 
 ### Persistence
 
@@ -152,98 +230,153 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R18 (Should) - The persistence format shall be versioned (or version-tolerant)
   so saved state can survive changes to the data model over time.
 
-### Structure & quality
+### Project setup
 
-- R14 (Must) - The project shall be a single Cargo workspace; engine subsystems
-  live in separate internal crates, and a `game` crate depends on the engine
-  crates (never the reverse).
+- R22 (Must) - `isomancy new <project name>` shall create a project that builds
+  and includes its own crate for project-wide definitions, such as the world
+  space.
+- R23 (Must) - The generated crate shall be called `isomancy-setup`, whatever
+  the game is called. It shall not depend on the engine or the game. The engine
+  and game shall use the same copy, and each project shall have its own
+  definitions.
+- R24 (Must) - `setup.sh` shall install the CLI and set up anything else the
+  build needs, including any environment variables. It shall support Linux.
+- R25 (Must) - The README shall explain the setup steps and how `isomancy-setup`
+  is built before the engine.
+- R38 (Must) - `isomancy --version` shall print the engine version the CLI
+  belongs to. `isomancy --help` shall list the available commands and options,
+  and print the setup instructions. These shall come from the same source as the
+  instructions in the README (R25).
+- R40 (Should) - `isomancy doctor` shall check the Rust installation, whether
+  the CLI and project use the same engine version, and whether the project uses
+  only one copy each of `isomancy-math` and `isomancy-setup`. Once meshes can be
+  converted, it shall also report outdated ones (R39).
+- R41 (Should) - `isomancy new --engine-path <path>` shall create a project that
+  uses a local copy of the engine.
+
+### Structure and quality
+
+- R14 (Must) - The engine shall be a single Cargo workspace. Games shall depend
+  on the engine, never the reverse. The math library (R6) and the v1 game are
+  separate projects.
 - R15 (Must) - The whole workspace shall build with a single `cargo build`.
 - R16 (Should) - Each engine crate shall have at least minimal unit tests and
-  compile independently of the `game` crate.
+  compile independently of any game. The test layout is defined in
+  [CONVENTIONS.md](../CONVENTIONS.md#rust-specifics).
 
-## 7. Constraints & dependencies
+## 7. Constraints and dependencies
 
 - **Language:** Rust.
 - **External dependencies (foundational, intentional):** `wgpu` (GPU/rendering),
   `winit` (windowing/event loop). Additional small utility crates are acceptable
-  where they don't defeat the learning goal (e.g. math, serialization for level
-  data); core subsystems (rendering logic, ECS, physics, interaction) are to be
+  where they don't defeat the learning goal (e.g. serialization for level data);
+  core subsystems (rendering logic, ECS, physics, interaction) are to be
   implemented by the author rather than delegated to a full engine/ECS/physics
   crate.
-- **Team & timeline:** Solo project; no fixed deadline. Pace is a learning pace.
-- **Author background:** Extensive C experience; basics of Rust; more-or-less new
-  to game development. This informs the risk profile below.
-- **Platform:** Desktop (whatever `wgpu`/`winit` target the author develops on);
-  cross-platform is a possible side-benefit but not a v1 requirement.
+- **Math library:** `isomancy-math` is developed by the author in its own
+  repository. Its
+  [constraints](https://github.com/isomancy-project/math/blob/master/docs/PRD.md#7-constraints-and-dependencies)
+  also apply to the engine, including any future need for nightly Rust.
+- **Team and timeline:** Solo project; no fixed deadline. Pace is a learning
+  pace.
+- **Author background:** Extensive C experience; comfortable with Rust, except
+  for threads and futures, which are still being learned; more-or-less new to
+  game development. This informs the risk profile below.
+- **Platform:** Linux desktop. Windows support is secondary.
 
-## 8. Assumptions & risks
+## 8. Assumptions and risks
 
 ### Assumptions
 
 - `wgpu` + `winit` are the right foundation and stable enough for the project.
-- Basic dynamics + wall collision is sufficient physics for an isometric v1.
-- Hand-authored data-file levels are acceptable (no editor needed) for v1.
+- Smooth movement, gravity, jumps and collisions are enough physics for v1.
+- Data files are enough for hand-made villages and NPCs, without an editor.
 - Game logic in Rust (no scripting layer) is acceptable for v1.
 
 ### Risks
 
-- **Rust learning curve while learning gamedev (Likelihood: High · Impact:
-  Medium).** New to Rust *and* to engines simultaneously. *Mitigation:* keep the
-  ECS minimal (per Q1) rather than chasing a full framework; note that ECS's
-  data-oriented layout actually cooperates with the borrow checker where an
-  OOP/reference-graph design would fight it; lean on C intuition for the
-  data-oriented, systems-over-arrays mindset; keep the v1 demo scope small.
-- **`wgpu` / GPU-pipeline steepness (L: Medium · I: High).** Getting the first
-  sprite on screen through a modern GPU API is a known cliff. *Mitigation:*
-  treat "a single sprite renders" as an early explicit milestone before
-  tilemaps/iso sorting.
-- **Isometric depth sorting correctness (L: Medium · I: Medium).** Draw-order
-  bugs are common in iso rendering. *Mitigation:* define and test the iso→screen
-  and sort ordering explicitly with small scenes.
+- **Learning game development while building the engine (Likelihood: Medium ·
+  Impact: Medium).** Many engine and game concepts are new to the author.
+  *Mitigation:* build each feature with the part of the game that needs it, keep
+  the ECS minimal (Q1), and keep the v1 game small.
+- **The setup crate is hard to replace (L: Medium · I: High).** In a small test,
+  replacing a default crate with Cargo's `[patch]` worked when the engine was a
+  Git dependency, but not when it was a local path, which R41 needs.
+  *Mitigation:* test both before choosing a solution (Q6).
+- **Converted meshes become outdated (L: Medium · I: Low).** They no longer fit
+  if the world space changes. *Mitigation:* stop the build (R39), and convert
+  them all again with one command (R30).
+- **Incorrect occlusion (L: Medium · I: Medium).** Objects may be drawn in front
+  of or behind the wrong surfaces. *Mitigation:* test the projection and
+  occlusion with small scenes.
+- **Incompatible math types (L: Medium · I: High).** Cargo treats a different
+  Git URL or tag as a different crate, whose types cannot be mixed.
+  *Mitigation:* set the dependency once for the whole workspace (R6).
 - **Over-engineering the engine boundaries too early (L: Medium · I: Medium).**
   Premature abstraction for "reusability" can stall the project. *Mitigation:*
-  let the `game` crate drive what the engine needs to expose; refine APIs after
-  the demo works.
-- **Scope creep toward "almighty engine" (L: Medium · I: Medium).** *Mitigation:*
-  the non-goals in §5 and the fixed v1 demo definition are the guardrail.
+  let the v1 game drive what the engine needs to expose, and refine APIs as
+  it grows.
+- **Scope creep toward "almighty engine" (L: Medium · I: Medium).**
+  *Mitigation:* only add what the v1 game needs (see [Scope](#5-scope)).
 
 ## 9. Open questions
 
 - **Q1 - ECS vs. simpler entity model for v1? - RESOLVED: ECS.** Chosen as a
   deliberate learning goal and because composition fits both Rust's ownership
-  model and the intended games better than an inheritance/OOP layout. Constraint:
-  build a *minimal* ECS (generational entity ids, one storage per component type,
-  systems as plain functions); defer archetypes/scheduling/parallelism until
-  something demands them, to avoid building an ECS framework instead of a game.
+  model and the intended games better than an inheritance/OOP layout.
+  Constraint: build a *minimal* ECS (generational entity ids, one storage per
+  component type, systems as plain functions); defer
+  archetypes/scheduling/parallelism until something demands them, to avoid
+  building an ECS framework instead of a game.
 - **Q2 - Data format for levels *and* save state?** e.g. RON/JSON/TOML, or a
   custom format. Ideally the same serialization stack (e.g. `serde`) serves both
-  level loading (R13) and persistence (R17). Owner: author.
+  level loading (R13) and persistence (R17). Decide the level format before
+  milestone 9 and the save format before milestone 10. Owner: author.
 - **Q3 - Fixed vs. variable timestep** for the update loop (matters for physics
-  determinism). **RESOLVED: both, "fix your timestep".** `core::time`
-  ships a variable `Clock` (real frame delta, for render/UI) and a
-  `FixedTimestep` accumulator that drains fixed-size steps for
-  physics/game-logic (determinism), with an `alpha()` for render interpolation.
-  The loop in `sample` combines them; `time` stays a helper (architecture rule 5).
-- **Q4 - Exact initial crate list.** **RESOLVED (naming + umbrella).** The engine
-  is **Isomancy**: an umbrella facade crate `isomancy` (the workspace root)
-  re-exports the layered crates `isomancy-core` (`core/`), the `subsys/*`
-  subsystems (`isomancy-{assets,input,physics,persistence}`), and
-  `isomancy-renderer` (`render/`); the demo binary is `sample`. Persistence is
-  its own `subsys/persistence` crate. Built just-in-time in dependency order.
-  Owner: author.
+  determinism). **RESOLVED: both.** Rendering uses a variable timestep, and
+  physics and game logic use a fixed one. See
+  [core.md](crates/core.md#public-api-surface-sketch---will-evolve).
+- **Q4 - Exact initial crate list.** **RESOLVED.** The engine is named
+  **Isomancy** and has an umbrella facade over layered crates. See
+  [architecture.md](architecture.md#the-workspace). Whether persistence gets its
+  own crate is still open (see
+  [A3](architecture.md#open-questions-architecture-level)).
+- **Q5 - When do textured sprites return?** **RESOLVED:** in milestone 8,
+  together with text.
+- **Q6 - How does the engine use each project's `isomancy-setup`?** The options
+  include a default crate, in the engine or its own repository, that each
+  project replaces with `[patch]`. The solution should also work with a local
+  copy of the engine. Decide in milestone 6. Owner: author.
+- **Q7 - Where does the v1 game live, and what happens to `sample`?** Decide in
+  milestone 6. Owner: author.
+- **Q8 - Which mesh formats are used?** Decide in milestone 7. Owner: author.
+  How `isomancy convert` gets the project's basis is **RESOLVED** in the [v1
+  design](superpowers/specs/2026-11-30-v1-design.md#mesh-conversion).
+- **Q9 - Should text and audio use libraries?** Decide for text in milestone 8
+  and for audio in milestone 11. Owner: author.
 
-## 10. Milestones (suggested phasing)
+## 10. Milestones
 
-1. **Workspace + window** - Cargo workspace with the crate skeleton; a window
-   opens via `winit`, `wgpu` initialized.
-2. **First sprite** - a single sprite rendered on screen through the renderer
-   crate. *(De-risks the biggest cliff early.)*
-3. **Hex tilemap** - render a hex-grid tilemap in iso/2.5D projection with a
-   defined hex coordinate system and correct depth sorting.
-4. **Input + movement** - move a character around the tilemap.
-5. **Physics** - basic dynamics + wall collision so movement respects solids.
-6. **Interaction** - interact with one object (collect item / open door).
-7. **Save/load** - serialize the demo's world state and restore it (R17).
-8. **v1 demo complete** - the walkable, colliding, interactive hex scene loads
-   from hand-authored data, can be saved and resumed, and runs as the
-   definition-of-done deliverable.
+Milestones 1-5 are complete. Each later milestone gets its own design and plan.
+The [v1 design](superpowers/specs/2026-11-30-v1-design.md#approaches) explains
+the order.
+
+1. **Workspace and window**
+2. **First sprite** - replaced by 3D meshes in milestone 5.
+3. **Hex tilemap** - replaced by 3D meshes in milestone 5.
+4. **Input and movement**
+5. **3D meshes** (R19)
+6. **Setup** - `setup.sh`, the CLI with `isomancy new`, and `isomancy-setup`
+   (R22-R25, R38, R40-R41). The v1 game's project is created, along with its
+   PRD.
+7. **Meshes** - project meshes, `isomancy convert`, and changes during play
+   (R26-R27, R29-R33, R39, and the mesh check from R40).
+8. **Minefield** - a playable generated level without a village, using smooth
+   movement, jumps, shared actions, sprites and text. Hitting a mine restarts
+   the level (R1, R3, R7, R12, R28, R34, and restarts from R36).
+9. **Village** - hand-made villages, collisions, collectibles, NPCs, dialogue,
+   score and the cutscene (R8, R11, R13, R35).
+10. **Full game** - five levels, progress between them, saving and loading
+    (R17-R18, and the rest of R36).
+11. **Audio** - sound effects and looping music (R37). v1 is complete once all
+    Must requirements and goals are met.
