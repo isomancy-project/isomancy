@@ -6,8 +6,8 @@ readable, reviewable code, not dogma: when a rule would genuinely hurt clarity,
 break it and say why (a comment, or the PR description).
 
 The single best reference is the **existing code** - match the style of the
-module you are editing. `crates`-less layout, layering, and per-crate charters
-are covered separately in [docs/architecture.md](docs/architecture.md) and
+module you are editing. The crate layout and layering are covered in
+[docs/architecture.md](docs/architecture.md), and working rules in
 [AGENTS.md](AGENTS.md); this file is about *how the code and prose read*.
 
 ## Code structure
@@ -49,9 +49,12 @@ point is "short and obvious", not a linter game.
   comments are run as doctests - keep them compiling.
 - **Zero warnings.** `cargo build`, `cargo clippy --all-targets`, and
   `cargo fmt --check` are clean before a commit.
-- **Tests travel with the crate.** Each engine crate carries integration tests
-  in its own `tests/` dir (R16); test behaviour and edge cases, not just the
-  happy path.
+- **Tests sit beside the code they test.** Put a module's code in
+  `src/<module>/mod.rs` and its tests in `src/<module>/tests.rs`, and end
+  `mod.rs` with `#[cfg(test)] mod tests;`. Tests for the crate root go in
+  `src/tests.rs`. Test behaviour and edge cases, not just the happy path. The
+  tests still in `core/tests/` and `subsys/tests/` have not been moved yet; put
+  new tests beside the code.
 
 ## Documentation & Markdown
 
