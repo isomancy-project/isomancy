@@ -58,7 +58,7 @@
             "problemMatcher": "$rustc"
         },
         {
-            // A src/ module (math.rs, time.rs, ...) can't be linted alone — it's
+            // A src/ module (math.rs, time.rs, ...) can't be linted alone - it's
             // part of the lib target. This lints that whole library (all its
             // modules), which is the finest granularity available for src/ code.
             // For a tests/ file instead, add `--test ${fileBasenameNoExtension}`.
@@ -100,7 +100,11 @@
         },
         {
             "label": "format (current file)",
-            "command": "rustfmt ${file}",
+            "command": "rustfmt",
+            "args": [
+                "${file}",
+                "--edition", "2021"
+            ],
             "group": "test"
         },
         {
