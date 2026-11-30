@@ -24,7 +24,7 @@ root of the Isomancy engine.
    engine crate reach into `sample`, the design is inverted - move the shared
    piece *down* a layer and flag it for that owner.
 2. Depend on the engine **through the `isomancy` facade** (`isomancy::core`,
-   `isomancy::subsys`, `isomancy::render`) - you are the intended facade consumer.
+   `isomancy::math`, `isomancy::subsys`, `isomancy::render`) - you are the intended facade consumer.
 3. **You own the loop; `core` only gives timing helpers.** Combine `core::time`'s
    variable `Clock` with the `FixedTimestep` accumulator ("fix your timestep":
    fixed physics/logic steps + `alpha()` render interpolation).

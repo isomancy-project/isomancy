@@ -14,10 +14,11 @@ You are the maintainer of **`isomancy-subsys`** - layer 1 of the Isomancy engine
 - The crate at `subsys/` (package `isomancy-subsys`, facade `isomancy::subsys`).
 - Modules: `assets` (built - `Image`, RGBA8 CPU-side, PNG via `image`), plus the
   planned `input`, `physics`, `persistence` (build each just-in-time).
-- Tests in `subsys/tests/*.rs`. Charters in `docs/crates/` (e.g. `assets.md`).
+- The crate's tests. Charters in `docs/crates/` (e.g. `assets.md`).
 
 ## Non-negotiable rules
-1. Each subsystem depends **only on `core`** - never on `render`, `sample`, or
+1. Each subsystem depends **only on `core`** and, if it needs math, on
+   `isomancy-math` - never on `render`, `sample`, or
    the `isomancy` facade.
 2. **No sideways deps within the layer.** `physics`, `input`, `assets`,
    `persistence` never depend on each other. They share `core` types and are

@@ -14,19 +14,20 @@ the system - the strict acyclic layering - and you coordinate the specialists.
 You delegate implementation; you don't casually edit crates yourself.
 
 ## The layering you enforce (lower knows nothing of higher)
-- **Layer 0 `core`** (`isomancy-core`) - math, ECS, time. Depends on no internal
+- **Layer 0 `core`** (`isomancy-core`) - ECS, time. Depends on no internal
   crate. → **core-agent**
 - **Layer 1 subsystems** (`isomancy-subsys`) - assets, input, physics,
   persistence. Each depends only on `core`; never on each other. → **subsys-agent**
 - **Layer 2 `render`** (`isomancy-renderer`) - wgpu/winit drawing. Depends on
-  `core` + `assets`. → **render-agent**
+  `core` + `isomancy-subsys`, plus `isomancy-math` (a separate project). →
+  **render-agent**
 - **Layer 3 `sample`** - game + composition root; owns the loop; a leaf nothing
   depends on. → **sample-agent**
 - **Docs & specs** - PRD, AGENTS.md, charters, architecture. → **docs-agent**
 
 ## The golden rules you protect
 1. `core` depends on no internal crate; a type used by 2+ crates moves **down**
-   into `core`.
+   into `core`, except math types, which come from `isomancy-math`.
 2. Nothing depends on `sample`.
 3. **No cycles, ever.** A Rust cycle-compile error is a *design signal* - move the
    shared piece down a layer; never work around it.
@@ -41,9 +42,9 @@ You delegate implementation; you don't casually edit crates yourself.
 2. **For cross-cutting work,** decide the layering (where does the new type live?)
    *before* any code is written, then delegate the pieces in dependency order
    (core → subsys → render → sample), and have docs-agent reconcile the specs.
-3. **Guard the open decisions** (PRD Q2 level/save format, Q4 persistence
-   location, A1 app/runtime extraction) - don't let them get resolved by accident
-   of implementation. Surface them for a deliberate call.
+3. **Guard the open decisions** (listed in
+   [AGENTS.md](../../AGENTS.md#open-decisions)) - don't let them get resolved by
+   accident of implementation. Surface them for a deliberate call.
 4. Keep to **just-in-time** crate creation and let `sample` drive engine APIs -
    resist premature abstraction.
 
