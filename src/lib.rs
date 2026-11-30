@@ -1,29 +1,30 @@
 //! # Isomancy
 //!
-//! A small 2D **isometric**, hex-grid game engine built on `wgpu` + `winit` —
+//! A small 2D **isometric**, hex-grid game engine built on `wgpu` + `winit` -
 //! and the umbrella facade over its layered crates. Depend on this one crate
 //! and reach each engine layer by name:
 //!
-//! - [`core`] — layer 0: ECS, hex/2D math, timing (`isomancy-core`).
-//! - [`subsys`] — layer 1: engine subsystems; today `assets` (sprite decoding),
+//! - [`core`] - layer 0: ECS, hex/2D math, timing (`isomancy-core`).
+//! - [`subsys`] - layer 1: engine subsystems; today `assets` (sprite decoding),
 //!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
-//! - [`render`] — layer 2: `wgpu` drawing — surface/device setup and sprites
+//! - [`render`] - layer 2: `wgpu` drawing - surface/device setup and sprites
 //!   today, the hex tilemap later (`isomancy-renderer`).
 //!
 //! `physics`, `input`, and the other subsystems re-export here as they are
 //! built (see `docs/architecture.md`).
 //!
 //! ```
-//! use isomancy::core::math::IHex;
+//! use isomancy::core::math::{HexSpace3D, Vector};
 //!
-//! let origin = IHex::new(0, 0, 0);
-//! assert_eq!(origin.neighbors().len(), 6);
+//! // One step along q plus one along r is a single unit hex step.
+//! let step = Vector::<HexSpace3D, 3>::new(1.0, 1.0, 0.0);
+//! assert!((step.length() - 1.0).abs() < 1e-6);
 //! ```
 //!
 //! ## Not the way engine crates talk to each other
 //!
 //! This facade is a convenience for *consumers* (the `sample` game). Engine
-//! crates depend on one another **directly** — e.g. `renderer` → `isomancy-core`,
+//! crates depend on one another **directly** - e.g. `renderer` → `isomancy-core`,
 //! not `renderer` → `isomancy`. The facade sits just below `sample` in the
 //! layering; routing an engine crate through it would form a dependency cycle.
 
