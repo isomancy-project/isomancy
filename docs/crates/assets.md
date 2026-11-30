@@ -22,7 +22,7 @@ just-in-time for milestone 2 ("first sprite"), which needed one thing - decoded
 sprite pixels to upload to the GPU. **The renderer no longer consumes `Image`:**
 its move to flat-shaded 3D meshes (pre-physics) dropped the tile texture, so
 `Image` currently has no live consumer. It stays because the loader is correct and
-its next consumer is near - textured **billboard actors** (R3) and level loading
+its next consumer is near - textured **sprites** (R1) and level loading
 (R13). So today the crate still does exactly image decode and no more.
 
 The load-bearing design line: **`assets` never touches `wgpu`.** Layer 1 hands
@@ -90,12 +90,13 @@ GPU present.
 - Any GPU upload or resource creation (renderer's job).
 - An asset *manager* / cache / handle registry / hot-reload - add only when more
   than a couple of assets and a real reuse story exist; premature for one sprite.
-- Audio, fonts, shaders-as-assets - not in the v1 demo.
+- Shaders as assets. How fonts and sounds are loaded is decided with
+  [Q9](../PRD.md#9-open-questions).
 - Async / background loading - synchronous `load` is fine at this scale.
 
 ## Open questions (`assets`-specific)
 
-- **AS1 - Level/scene data format = [PRD Q2](../../PRD.md#9-open-questions)**
+- **AS1 - Level/scene data format = [PRD Q2](../PRD.md#9-open-questions)**
   (still open). RON/JSON/TOML/custom, ideally one `serde` stack shared with
   `persistence`; deferred until level loading is actually built. Nothing in the
   `Image` path depends on it.

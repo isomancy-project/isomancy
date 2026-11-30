@@ -32,34 +32,35 @@ Its scope grows with the milestones:
   with alpha blending. *(Subsumed by the tilemap draw path in M3, and its texture
   upload retired entirely with the 3D-mesh step below.)*
 - **M3 - hex tilemap:** read the ECS `World`, project each tile through
-  `core::math`, and draw the tiles **instanced** - painter's-sorted on the CPU
+  the math library, and draw the tiles **instanced** - painter's-sorted on the CPU
   (back-to-front, by grid Y then height `h`) so nearer/higher tiles overdraw
   farther ones. Viewed through a pan/zoom [`Camera`]. Height `h` gives the 2.5D
   lift. *(The flat-quad tilemap and its CPU painter's sort were replaced by the
   3D-mesh step below; the depth buffer now resolves occlusion.)*
 - **M4 - input-driven movement:** draw moving **actors** on top of the tilemap.
-  A drawable is positioned by its `FHex` if it has one (an actor, used directly),
-  else its `IHex` (a fixed tile) - one draw path. [`Camera::look_at`] makes the
-  view follow an actor. A per-actor [`Visibility`] policy keeps an `Always` actor
-  readable behind terrain (originally a CPU X-ray cutout, now the **ghosts**
-  described below).
+  Actors and tiles are both positioned by a `WorldPoint` - one draw path.
+  [`Camera::look_at`] makes the view follow an actor. A per-actor [`Visibility`]
+  policy keeps an `Always` actor readable behind terrain (originally a CPU X-ray
+  cutout, now the **ghosts** described below).
 - **3D meshes + depth buffer (pre-physics):** retire the flat-quad tilemap and
   the shared tile texture; draw every entity as a flat-shaded **3D mesh** with a
-  real **depth buffer** (compare `Less`). Tiles become hex slabs
-  (height from `IHex::h()`), objects/actors become procedural primitives, one
-  fixed directional light shades them. `Camera` gains a real `clip.z`
-  plus a `pixel_to_world` cursor un-project; the `Always`
-  visibility policy becomes a translucent ghost. This sits after M3/M4 and
-  before **physics** (PRD milestone 5). See *Public API surface* and RN2 below.
+  real **depth buffer** (compare `Less`). Tiles become hex slabs (height from
+  the position's `z`), objects/actors become procedural primitives, one fixed
+  directional light shades them. `Camera` gains a real `clip.z` plus a
+  `pixel_to_world` cursor un-project; the `Always` visibility policy becomes a
+  translucent ghost. This sits after M3/M4 and before **physics** (see the
+  [milestones](../PRD.md#10-milestones)). See *Public API surface* and RN2
+  below.
 - **Later:** a texture atlas / real art for textured billboard actors, richer
   scenes - see *Out of scope* below.
 
 The load-bearing design line, mirroring `assets`: **only `render` speaks
-`wgpu`.** `core` gives it math/ECS types; the renderer is the single place
-textures, pipelines, and the depth buffer exist. This keeps `render → core`
-acyclic and keeps GPU types out of the lower layers. The current 3D meshes are
-untextured, so `render` no longer consumes `assets::Image` - the dependency on
-`subsys` is kept for the textured-actor work R3 will bring back.
+`wgpu`.** `core` gives it ECS types and `isomancy-math` gives it math types; the
+renderer is the single place textures, pipelines, and the depth buffer exist.
+This keeps `render → core` acyclic and keeps GPU types out of the lower layers.
+The current 3D meshes are untextured, so `render` no longer consumes
+`assets::Image` - the dependency on `subsys` is kept for when textured sprites
+(R1) return.
 
 ## Who owns the window (resolves architecture A2)
 
@@ -75,7 +76,7 @@ The game pumps events, calls `resize` on `Resized`, and `render` on
 
 **`Renderer`** (implemented through the 3D-mesh step)
 
-- `Renderer::new(window: Arc<Window>) -> Result<Renderer, RendererError>`
+- `Renderer::new(window: Arc<Window>, camera: &mut Camera) -> Result<Renderer, RendererError>`
   - synchronous (blocks on the async `wgpu` init via `pollster` internally, so
   `sample` needs no async runtime). Creates the instance/surface/adapter/device,
   configures the swapchain, allocates the depth buffer, and builds the scene
@@ -109,14 +110,16 @@ rotation is still deferred (see RN1).
 **`Shape`** - the appearance **component** `sample` attaches to entities (the
 replacement for the old `Sprite`). `Shape { kind: ShapeKind, color: [f32; 4] }`:
 a mesh choice plus a flat linear-RGBA color, lit by the scene's one directional
-light. Position is read from the entity's own `core` coordinate (no `render`
-wrapper type): an `FHex` marks a smoothly-moving **actor** (checked first, so a
-fractional position wins), else an `IHex` marks a fixed **tile**.
+light. Its position is the entity's `WorldPoint` component.
 
-**`ShapeKind`** - which procedural mesh a drawable is:
-`HexSlab` (the ground/terrain tile, its column height from `IHex::h()`), `House`,
-`Cylinder`, `Sphere` (scene objects), `Prism` (an actor), and `Marker` (a
-facing gizmo). Non-`HexSlab` shapes rest on the terrain surface (the slab top).
+**Spaces** - `render` defines the engine's spaces, such as `WorldSpace`, and
+aliases such as `WorldPoint`, using `isomancy-math`. Space types used in GPU data
+must also be `Pod` and `Zeroable`. See [lib.rs](../../render/src/lib.rs).
+
+**`ShapeKind`** - which procedural mesh a drawable is: `HexSlab` (the
+ground/terrain tile, its column height from the position's `z`), `House`,
+`Cylinder`, `Sphere` (scene objects), `Prism` (an actor), and `Marker` (a facing
+gizmo). Non-`HexSlab` shapes rest on the terrain surface (the slab top).
 
 **`Facing`** - an optional `Facing(f32)` yaw (radians about the vertical axis)
 applied to a drawable's mesh; absent means yaw `0.0`. Tiles leave it off; oriented
@@ -150,28 +153,30 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 
 ## Dependencies
 
-- **Internal:** `isomancy-core` (math/ECS vocabulary - reads `World` for
-  positions and `Shape`s) and `isomancy-subsys` (kept as a dependency, but its
+- **Internal:** `isomancy-core` (ECS vocabulary - reads `World` for positions
+  and `Shape`s) and `isomancy-subsys` (kept as a dependency, but its
   `assets::Image` is presently **unused** - the 3D meshes are untextured; the
-  dep returns to use with textured actors, R3). Never `sample`; never the facade.
+  dep will be used again when textured sprites return, R1). Never `sample`;
+  never the facade.
 - **External (v1):** `wgpu` (GPU), `winit` (the `Window` type it builds a
   surface from), `pollster` (block on `wgpu`'s async init so the public API is
-  sync), `bytemuck` (cast POD vertex/instance/uniform structs to bytes), `glam`
-  (the camera's `Mat4` - the same math crate `core` re-exports its vectors from).
+  sync), `bytemuck` (cast POD vertex/instance/uniform structs to bytes),
+  `isomancy-math` (vectors, matrices, transforms and rotations).
   All pinned in `[workspace.dependencies]`.
 
 ## In scope (v1, as milestones demand)
 
 - Surface/device setup and a per-frame clear (M1).
 - A pan/zoom `Camera` and the iso hex terrain read from the `World`, drawn
-  instanced (M3, PRD R4–R8). ✅
-- Moving **actors** (`FHex`-positioned drawables) drawn over the terrain, a
+  instanced (M3, PRD R2/R20). ✅
+- Moving **actors** (drawables that change position) drawn over the terrain, a
   follow `Camera::look_at`, and mouse aiming via `pixel_to_world`
-  (M4, PRD R2/R10). ✅
+  (M4, PRD R10/R21). ✅
 - **3D meshes + depth buffer**: flat-shaded procedural primitives, one directional
   light, a depth buffer resolving occlusion, and the `Always` ghosts
   (pre-physics). ✅
-- Next: a texture atlas for varied tile/actor art (R3).
+- Planned: project meshes, then sprites and text. See the
+  [milestones](../PRD.md#10-milestones).
 
 ## Out of scope (v1)
 
@@ -184,7 +189,7 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 - **Fixed isometric only.** The meshes are 3D and depth-tested, but the camera is
   a fixed true-isometric ortho view - no free rotation (RN1), no perspective, no
   general 3D scene graph.
-- Text/UI, post-processing, shadows, multi-pass effects - not for the v1 demo.
+- Post-processing, shadows, multi-pass effects - not for the v1 demo.
 
 ## Open questions (`render`-specific)
 

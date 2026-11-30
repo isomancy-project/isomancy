@@ -25,7 +25,7 @@ wheel scrolled this frame* (to zoom). So today the module answers exactly those
 questions and no more.
 
 The load-bearing design line, mirroring `assets`: **`input` is pure state - it
-never touches `glam` and never maps a key, cursor, or scroll to a motion.** It
+never uses math types and never maps a key, cursor, or scroll to a motion.** It
 records which of the engine's own [`Key`]s are down, where the cursor last was
 (physical pixels), and how far the wheel has scrolled since the last frame;
 deciding that `W` means "north-west", that the cursor position aims an actor, or
@@ -63,16 +63,18 @@ after reading) ages out the "just pressed" set so it means *newly pressed this
 frame*, and resets the scroll accumulator so `scroll` means *scrolled this
 frame*.
 
-The mouse rides the same `winit`→state boundary and stays just as thin:
-`sample` forwards `winit`'s `CursorMoved` to `set_cursor(x, y)` and `MouseWheel`
-to `add_scroll(delta)`. `cursor` reads back the last position (or `None` until the
-mouse has moved) and `scroll` the per-frame total - both plain state, no `glam`.
+The mouse rides the same `winit`→state boundary and stays just as thin: `sample`
+forwards `winit`'s `CursorMoved` to `set_cursor(x, y)` and `MouseWheel` to
+`add_scroll(delta)`. `cursor` reads back the last position (or `None` until the
+mouse has moved) and `scroll` the per-frame total - both plain state, no math
+types.
 
 ## Explicitly NOT `input`'s job
 
-- **No motion / no `glam`** - it does not turn keys, the cursor, or scroll into
-  vectors, camera moves, or actions. Input→meaning mapping lives in `sample`
-  (which un-projects the cursor through the `Camera` and scales scroll into zoom).
+- **No motion / no math types** - it does not turn keys, the cursor, or scroll
+  into vectors, camera moves, or actions. Input→meaning mapping lives in
+  `sample` (which un-projects the cursor through the `Camera` and scales scroll
+  into zoom).
 - **No windowing or event loop** - it consumes `winit` *events* handed to it;
   `sample` owns the loop and the `Window` (architecture rule 5).
 - **No game rules** - it reports device state, not what the game does with it.
@@ -91,7 +93,7 @@ mouse has moved) and `scroll` the per-frame total - both plain state, no `glam`.
 
 - **Internal:** *none yet.* Pure keyboard state needs nothing from `core`. Add
   `isomancy-core` the moment a real consumer appears (e.g. mapping input onto
-  `core` math or component types), not before.
+  `core` component types), not before.
 - **External (v1):** `winit`, pinned in `[workspace.dependencies]` - the module
   names `winit`'s `KeyCode`/`KeyEvent`/`ElementState` types only, and never opens
   a window. (The architecture table sanctions `winit` as `input`'s external dep.)
@@ -112,10 +114,10 @@ mouse has moved) and `scroll` the per-frame total - both plain state, no `glam`.
 
 - **IN1 - Where does key→action mapping live?** Today in `sample`, inline. If a
   second consumer or a config-driven rebinding need appears, a small action-map
-  layer could live here (still `glam`-free) or in `sample`; decide when the need
-  is real, per "let the consumer drive the API."
+  layer could live here (still without math types) or in `sample`; decide when
+  the need is real, per "let the consumer drive the API."
 - **IN2 - Mouse & tile picking.** Cursor position and scroll now live here; what
-  remains open is *tile picking* proper (screen→world onto a `HexVec`). It needs a
+  remains open is *tile picking* proper (screen→world onto a hex tile). It needs a
   transform the `Camera` owns in `render` (`pixel_to_world` today); coordinate
   with render RN1 on whether a minimal transform moves down to `core` when a
   second consumer appears.

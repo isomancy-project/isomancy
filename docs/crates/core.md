@@ -8,7 +8,7 @@
 > what they actually need.
 
 **Crate layout.** The layer-0 "core" is a single crate, `isomancy-core` (dir
-`core/`), with one module per concern: `math`, `ecs`, `time`; the facade
+`core/`), with one module per concern: `ecs`, `time`; the facade
 re-exports it as `isomancy::core` (workspace layout:
 [architecture.md](../architecture.md#the-workspace)). The ergonomic `core` name
 is free only as a re-exported *path segment* - a top-level crate literally named
@@ -18,16 +18,16 @@ tests it is named `isomancy_core`.) "Core" below refers to this layer.
 ## Responsibility (the one job)
 
 `isomancy-core` is **layer 0**: the shared vocabulary every other crate speaks.
-It provides three things and nothing more:
+It provides two things and nothing more:
 
 1. **ECS** - entities, components, storage, the `World`, and the notion of
    systems that operate over the world.
-2. **Math** - 2D vectors, the hex coordinate system, and hex ↔ screen
-   projection helpers.
-3. **Time** - a clock and the timing primitives a game loop needs (delta time,
+2. **Time** - a clock and the timing primitives a game loop needs (delta time,
    fixed-timestep accumulator).
 
-If a type is used by two or more other crates, it probably belongs here.
+If a type is used by two or more other crates, it probably belongs here. Math
+types come from
+[`isomancy-math`](../architecture.md#math-is-a-separate-project) instead.
 
 ## Explicitly NOT `core`'s job
 
@@ -64,25 +64,6 @@ If a type is used by two or more other crates, it probably belongs here.
   type-erased `HashMap<TypeId, Box<dyn AnyStorage>>` (C2), indexed by entity
   index; swappable for a sparse set later without changing the API.
 
-**Math** (`core::math`, implemented)
-
-- `Vec2` / `Vec3` (f32) - **re-exported from `glam`** (decision C1); the
-  Cartesian screen/world vectors.
-- `HexVec<T>` - a hex coordinate: axial `q`, `r` (the two axes **120°** apart)
-  plus a vertical `h` (height) axis for stacking / 2.5D. Two concrete flavours:
-  - `IHex = HexVec<i32>` - discrete tiles and logic.
-  - `FHex = HexVec<f32>` - continuous positions; snap to a tile with
-    `FHex::to_ihex` (cube rounding), lift with `IHex::to_fhex`.
-- Ops on **both** flavours: `new`, `Add`/`Sub`/scalar `Mul`, `distance`
-  (Euclidean length in the 120° metric, `√(dq²+dr²-dq·dr)`), and `to_vec2` /
-  `to_vec3` projection. `IHex` adds `neighbor`/`neighbors` - the six unit steps
-  of the 120° basis: `±(1,0)`, `(0,±1)`, `±(1,1)`.
-- `hex_to_screen` / `screen_to_hex` (thin wrappers over `to_vec2`/`from_vec2`)
-  bridge hex ↔ screen. They project the **lattice only** (hex origin → Cartesian
-  origin); rotation, panning (where `(0,0)` lands) and zoom are the camera's job
-  in `render`, never here - keeps layer 0 free of view state.
-- Possibly a `Transform` (position, maybe rotation/scale) - not yet added.
-
 **Time** (`core::time`, implemented)
 
 - `Clock` - the **variable**-timestep source. `tick()` reads the wall clock and
@@ -107,19 +88,13 @@ If a type is used by two or more other crates, it probably belongs here.
 
 - **Internal:** none. `core` sits at layer 0 and must never depend on another
   workspace crate (architecture rule 1).
-- **External (v1):** aim for near-zero. Deliberate choices:
-  - `glam` - **adopted** (C1) for `Vec2`/`Vec3`/vector ops in `core::math`.
-  - `num-traits` - `AsPrimitive<f32>` lets one generic impl serve both `IHex`
-    (`i32`) and `FHex` (`f32`) for `distance`/`to_vec2`/`to_vec3`, instead of
-    duplicating those per scalar type (`i32` doesn't implement `Into<f32>`).
-  - `serde` (derive) on components later, once `persistence` needs it - additive,
-    no behavior change.
+- **External:** none. `serde` (derive) for components may be added once
+  `persistence` needs it.
 
 ## In scope (v1)
 
 - Minimal ECS sufficient to represent the demo's entities (player, tiles,
   interactable object) with composable components.
-- `Vec2` + hex coordinate math + hex↔screen projection.
 - Delta-time clock and a fixed-timestep accumulator.
 
 ## Out of scope (v1)
@@ -128,23 +103,20 @@ If a type is used by two or more other crates, it probably belongs here.
   events/messaging - defer until a concrete need appears (per PRD Q1: build the
   *minimal* ECS, not a framework).
 - Resources/singletons in the `World` - add only if a clear need shows up.
-- Full 3D math / transforms. (The `h` height axis and `Vec3` projection output
-  are for 2.5D stacking, not general 3D.)
+- Math. See [architecture.md](../architecture.md#math-is-a-separate-project).
 
 ## Open questions (`core`-specific)
 
-- **C1 - `glam` vs. hand-rolled math?** **Resolved: `glam`.** `Vec2`/`Vec3` and
-  vector ops come from `glam`; the hex layer (`HexVec`, projection) is hand-rolled
-  on top. Hex coords are **axial `(q, r)` + height `h`**, with the `q`/`r` axes at
-  **120°** (pointy-top). `num-traits::AsPrimitive` shares the `→ f32` conversion
-  across `IHex`/`FHex`.
+- **C1 - Which math library?** **Resolved:** `isomancy-math`, a
+  [separate project](../architecture.md#math-is-a-separate-project), instead of
+  `glam` or a module in `core`.
 - **C2 - Component storage: `Vec<Option<T>>` vs. sparse set?** **Implemented as
   `Vec<Option<T>>`** (per-type, type-erased map). Kept behind `World`'s API, so a
   sparse set can replace it later without touching callers. Revisit if density or
   iteration cost demands it.
 - **C3 - Does `World` hold global resources/singletons**, or only entities?
   Defer; add if needed.
-- **C4 - Fixed vs. variable timestep ([PRD Q3](../../PRD.md#9-open-questions),
+- **C4 - Fixed vs. variable timestep ([PRD Q3](../PRD.md#9-open-questions),
   resolved: both, "fix your timestep").** `core`'s piece:
   `Clock` is the variable source (render/UI move by the real frame delta);
   `FixedTimestep` accumulates that delta and drains fixed steps for
