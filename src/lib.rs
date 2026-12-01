@@ -30,6 +30,8 @@
 //! not `renderer` → `isomancy`. The facade sits just below `sample` in the
 //! layering; routing an engine crate through it would form a dependency cycle.
 
+pub use isomancy_setup as setup;
+
 pub use isomancy_math as math;
 
 pub use isomancy_core as core;

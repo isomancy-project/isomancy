@@ -20,6 +20,7 @@
 //! depth buffer, viewed through a pan/zoom isometric camera) - see
 //! `docs/crates/render.md`.
 
+#![cfg_attr(test, recursion_limit = "256")]
 #![warn(missing_docs)]
 
 mod camera;
@@ -27,30 +28,11 @@ mod mesh;
 mod renderer;
 mod scene;
 
-use bytemuck::{Pod, Zeroable};
 pub use camera::Camera;
-use isomancy_math::{
-    HexSpace2D, HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector,
-};
+use isomancy_math::{Dot, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
+use isomancy_setup::WorldSpace;
 pub use renderer::{Renderer, RendererError};
 pub use scene::{surface_height, Facing, Shape, ShapeKind, Visibility};
-
-/// The world space.
-///
-/// Has a hexagonal basis and forms the foundation of the world.
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Pod, Zeroable)]
-pub struct WorldSpace;
-impl Space<3> for WorldSpace {
-    const BASIS: Matrix<3, 3> = HexSpace3D::BASIS;
-}
-
-/// A 2D-Space in projected world coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct ScreenSpace;
-impl Space<2> for ScreenSpace {
-    const BASIS: Matrix<2, 2> = HexSpace2D::BASIS;
-}
 
 /// A homogeneous 2D-Space for screen pixels.
 ///
@@ -69,22 +51,24 @@ impl Homogeneous<3> for PixelSpace {}
 /// Homogeneous 2D point on the screen.
 pub type PixelPoint = Vector<PixelSpace, 3>;
 
-/// 2D point in the world-projection.
-pub type ScreenPoint = Vector<ScreenSpace, 2>;
-
-/// 2D vector in the world projection.
-pub type ScreenVector = Vector<ScreenSpace, 2>;
-
 /// 3D point in the world space.
 pub type WorldPoint = Vector<WorldSpace, 3>;
 
 /// 3D vector in the world space.
 pub type WorldVector = Vector<WorldSpace, 3>;
 
-/// Transformation helper to transform the world space to ground space.
-pub type WorldToScreen = Transform<WorldSpace, ScreenSpace, 2, 3>;
-
 /// Transformation helper to transform the world space to world space.
 ///
 /// This is useful to scale, rotate, and / or translate an object.
 pub type WorldToWorld = Transform<WorldSpace, WorldSpace, 3, 3>;
+
+/// The world-space vector at the orthonormal reference coordinates `(x, y, z)`.
+/// Use it for shapes described in Cartesian coordinates.
+fn from_reference(x: f32, y: f32, z: f32) -> WorldVector {
+    const { Transform::<OrthSpace<3>, WorldSpace, 3, 3>::new(Matrix::IDENTITY) }.dot(&Vector::<
+        OrthSpace<3>,
+        3,
+    >::new(
+        x, y, z
+    ))
+}

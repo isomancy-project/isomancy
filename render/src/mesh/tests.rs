@@ -6,7 +6,10 @@
 
 use std::collections::HashMap;
 
-use isomancy_math::consts::{PI, SQRT_3};
+use isomancy_math::{
+    consts::{PI, SQRT_3},
+    Matrix, OrthSpace, Transform,
+};
 
 use super::*;
 

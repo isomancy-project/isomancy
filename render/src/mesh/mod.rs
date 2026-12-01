@@ -20,10 +20,10 @@ use std::collections::{BTreeMap, HashMap};
 use bytemuck::{Pod, Zeroable};
 use isomancy_math::{
     consts::{FRAC_2_SQRT_3, FRAC_PI_3, FRAC_PI_6, GOLDEN_RATIO, TAU},
-    ConstZero, Dot, Matrix, OrthSpace, Rotation3D, Transform, Vector,
+    ConstZero, Dot, Rotation3D, Vector,
 };
 
-use super::{WorldPoint, WorldSpace, WorldVector};
+use super::{from_reference, WorldPoint, WorldSpace, WorldVector};
 
 /// The hex slab's inradius, half a hex step: adjacent slabs (1 grid unit apart)
 /// share a flat side, so they tessellate.
@@ -66,17 +66,6 @@ fn vert(position: impl Into<WorldPoint>, direction: impl Into<WorldVector>) -> V
         position: position.into(),
         direction: direction.into(),
     }
-}
-
-/// The world-space (hex) vector at the orthonormal reference coordinates
-/// `(x, y, z)`. Use it for shapes described in Cartesian coordinates.
-fn from_reference(x: f32, y: f32, z: f32) -> WorldVector {
-    const { Transform::<OrthSpace<3>, WorldSpace, 3, 3>::new(Matrix::IDENTITY) }.dot(&Vector::<
-        OrthSpace<3>,
-        3,
-    >::new(
-        x, y, z
-    ))
 }
 
 /// The hexagonal footprint with **inradius** `radius` (center to side) in grid

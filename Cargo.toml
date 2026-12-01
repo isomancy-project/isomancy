@@ -1,8 +1,15 @@
 [package]
 name = "isomancy"
+description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
-description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
+rust-version = "1.97.0"
+repository = "https://github.com/isomancy-project/isomancy"
 
 # The umbrella facade re-exports each engine layer as `isomancy::<layer>`.
 # Engine crates depend on one another directly (never through this facade).
@@ -11,6 +18,7 @@ isomancy-core = { path = "core" }
 isomancy-subsys = { path = "subsys" }
 isomancy-renderer = { path = "render" }
 isomancy-math.workspace = true
+isomancy-setup.workspace = true
 
 [workspace]
 resolver = "2"
@@ -28,6 +36,7 @@ members = ["core", "subsys", "render", "sample"]
 # Keep the URL and tag here only. Cargo treats a different URL or tag as a
 # different crate, whose types are incompatible.
 isomancy-math = { git = "https://github.com/isomancy-project/math", tag = "v0.1.0" }
+isomancy-setup = { git = "https://github.com/isomancy-project/setup", tag = "v0.1.1" }
 # Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
 # are PNG). Add formats to `features` here when a game needs them.
 image = { version = "0.25.5", default-features = false, features = ["png"] }
@@ -48,3 +57,6 @@ excessive_nesting = "warn" # nesting depth: extract rather than indent deeper
 # Generate LaTeX-style math expressions.
 [package.metadata.docs.rs]
 rustdoc-args = ["--html-in-header", "katex-header.html"]
+
+[lints]
+workspace = true
