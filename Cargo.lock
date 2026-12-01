@@ -672,7 +672,6 @@ dependencies = [
  "bytemuck",
  "isomancy-core",
  "isomancy-math",
- "isomancy-subsys",
  "pollster",
  "wgpu",
  "winit",

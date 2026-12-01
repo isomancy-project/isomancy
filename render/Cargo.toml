@@ -9,7 +9,6 @@ description = "Isomancy engine, layer 2: the wgpu renderer (surface, sprites, ti
 [dependencies]
 isomancy-core = { path = "../core" }
 isomancy-math.workspace = true
-isomancy-subsys = { path = "../subsys" }
 wgpu.workspace = true
 # The `Window` type the surface is built from; `sample` owns the event loop.
 winit.workspace = true
