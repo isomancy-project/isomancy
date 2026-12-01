@@ -150,11 +150,9 @@ per engine crate as each is built.
 
 ## Open questions (architecture-level)
 
-- **A1 - Reusable runner/app crate?** For v1 the `sample` binary owns the event
-  loop. A second game would then re-implement it. Decide later whether to
-  extract an `app`/`runtime` crate (window + loop + wiring) so games only supply
-  systems. Decide in the [setup milestone](PRD.md#10-milestones), when the v1
-  game becomes its own project.
+- **A1 - Reusable runner/app crate?** **Resolved:** yes, a small `app` crate.
+  See the [setup design](superpowers/specs/2026-12-01-setup-design.md#the-app-crate).
+  Until it is built, `sample` owns the event loop, as described above.
 - **A2 - Does `render` own the window/surface, or does `sample`?** **Resolved -
   `sample` owns the `winit` event loop and `Window`; `render` owns the surface
   built from it.** The details (the `Arc<Window>` signature, the

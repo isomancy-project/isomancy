@@ -1,7 +1,7 @@
 # Isomancy: 2.5D Isometric Game Engine (Rust) - Product Requirements Document
 
 **Status:** Approved · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18 ·
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
 
 ## 1. Summary
 
@@ -87,7 +87,7 @@ game's own PRD when its project is created.
 ### In scope (v1)
 
 - **Project setup:** a setup script, a CLI and a crate with each project's
-  shared definitions (R22-R25, R38, R40-R41).
+  shared definitions (R22-R25, R38, R40-R42).
 - **Rendering:** meshes supplied by the project, sprites, text and a fixed
   isometric camera (R1-R3, R19-R21, R26-R33, R39).
 - **Core and math:** ECS, timing, game rules that run without a window, and
@@ -108,6 +108,9 @@ These are not part of v1, but v1 should not make them unnecessarily hard to add:
 - World streaming, AI factions, combat and crafting.
 - Windows support for the setup script.
 - `isomancy build` and `isomancy run`. For now, projects use Cargo directly.
+- Publishing on crates.io, so that the CLI can be installed without cloning the
+  repository. `setup.sh` is kept. See the [setup
+  design](superpowers/specs/2026-12-01-setup-design.md#publishing-on-cratesio-later).
 
 ### Out of scope / non-goals (v1)
 
@@ -247,18 +250,22 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   belongs to. `isomancy --help` shall list the available commands and options,
   and print the setup instructions. These shall come from the same source as the
   instructions in the README (R25).
-- R40 (Should) - `isomancy doctor` shall check the Rust installation, whether
-  the CLI and project use the same engine version, and whether the project uses
-  only one copy each of `isomancy-math` and `isomancy-setup`. Once meshes can be
-  converted, it shall also report outdated ones (R39).
+- R40 (Should) - `isomancy doctor` shall check the Rust installation, and
+  whether the project uses only one copy each of `isomancy-math` and
+  `isomancy-setup`. It shall report if the CLI and project use different engine
+  versions, but not treat this as a problem. Once meshes can be converted, it
+  shall also report outdated ones (R39).
 - R41 (Should) - `isomancy new --engine-path <path>` shall create a project that
   uses a local copy of the engine.
+- R42 (Should) - `isomancy update [version]` shall replace the installed CLI
+  with the given release, or with the newest one if no version is given. It
+  shall not change any projects, so games can stay on an older engine.
 
 ### Structure and quality
 
 - R14 (Must) - The engine shall be a single Cargo workspace. Games shall depend
-  on the engine, never the reverse. The math library (R6) and the v1 game are
-  separate projects.
+  on the engine, never the reverse. The math library (R6), the default
+  `isomancy-setup` (R23) and the v1 game are separate projects.
 - R15 (Must) - The whole workspace shall build with a single `cargo build`.
 - R16 (Should) - Each engine crate shall have at least minimal unit tests and
   compile independently of any game. The test layout is defined in
@@ -299,10 +306,10 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   Impact: Medium).** Many engine and game concepts are new to the author.
   *Mitigation:* build each feature with the part of the game that needs it, keep
   the ECS minimal (Q1), and keep the v1 game small.
-- **The setup crate is hard to replace (L: Medium · I: High).** In a small test,
-  replacing a default crate with Cargo's `[patch]` worked when the engine was a
-  Git dependency, but not when it was a local path, which R41 needs.
-  *Mitigation:* test both before choosing a solution (Q6).
+- **The engine uses the wrong `isomancy-setup` (L: Low · I: High).** If a
+  project's `[patch]` has the wrong URL, the engine can silently use the default
+  crate. *Mitigation:* the CLI creates the `[patch]` (R22), and `doctor` checks
+  it (R40).
 - **Converted meshes become outdated (L: Medium · I: Low).** They no longer fit
   if the world space changes. *Mitigation:* stop the build (R39), and convert
   them all again with one command (R30).
@@ -343,12 +350,14 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   [A3](architecture.md#open-questions-architecture-level)).
 - **Q5 - When do textured sprites return?** **RESOLVED:** in milestone 8,
   together with text.
-- **Q6 - How does the engine use each project's `isomancy-setup`?** The options
-  include a default crate, in the engine or its own repository, that each
-  project replaces with `[patch]`. The solution should also work with a local
-  copy of the engine. Decide in milestone 6. Owner: author.
-- **Q7 - Where does the v1 game live, and what happens to `sample`?** Decide in
-  milestone 6. Owner: author.
+- **Q6 - How does the engine use each project's `isomancy-setup`?**
+  **RESOLVED:** the default crate has its own repository, and each project
+  replaces it with `[patch]`. See the [setup
+  design](superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
+- **Q7 - Where does the v1 game live, and what happens to `sample`?**
+  **RESOLVED:** the game gets its own repository and replaces the engine's
+  `sample`. See the [setup
+  design](superpowers/specs/2026-12-01-setup-design.md#moving-sample-q7).
 - **Q8 - Which mesh formats are used?** Decide in milestone 7. Owner: author.
   How `isomancy convert` gets the project's basis is **RESOLVED** in the [v1
   design](superpowers/specs/2026-11-30-v1-design.md#mesh-conversion).
@@ -367,7 +376,7 @@ the order.
 4. **Input and movement**
 5. **3D meshes** (R19)
 6. **Setup** - `setup.sh`, the CLI with `isomancy new`, and `isomancy-setup`
-   (R22-R25, R38, R40-R41). The v1 game's project is created, along with its
+   (R22-R25, R38, R40-R42). The v1 game's project is created, along with its
    PRD.
 7. **Meshes** - project meshes, `isomancy convert`, and changes during play
    (R26-R27, R29-R33, R39, and the mesh check from R40).
