@@ -20,6 +20,7 @@
 //! depth buffer, viewed through a pan/zoom isometric camera) - see
 //! `docs/crates/render.md`.
 
+#![cfg_attr(test, recursion_limit = "256")]
 #![warn(missing_docs)]
 
 mod camera;
