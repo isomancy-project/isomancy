@@ -30,9 +30,7 @@ mod scene;
 
 use bytemuck::{Pod, Zeroable};
 pub use camera::Camera;
-use isomancy_math::{
-    HexSpace2D, HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector,
-};
+use isomancy_math::{HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
 pub use renderer::{Renderer, RendererError};
 pub use scene::{surface_height, Facing, Shape, ShapeKind, Visibility};
 
@@ -44,13 +42,6 @@ pub use scene::{surface_height, Facing, Shape, ShapeKind, Visibility};
 pub struct WorldSpace;
 impl Space<3> for WorldSpace {
     const BASIS: Matrix<3, 3> = HexSpace3D::BASIS;
-}
-
-/// A 2D-Space in projected world coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct ScreenSpace;
-impl Space<2> for ScreenSpace {
-    const BASIS: Matrix<2, 2> = HexSpace2D::BASIS;
 }
 
 /// A homogeneous 2D-Space for screen pixels.
@@ -70,20 +61,11 @@ impl Homogeneous<3> for PixelSpace {}
 /// Homogeneous 2D point on the screen.
 pub type PixelPoint = Vector<PixelSpace, 3>;
 
-/// 2D point in the world-projection.
-pub type ScreenPoint = Vector<ScreenSpace, 2>;
-
-/// 2D vector in the world projection.
-pub type ScreenVector = Vector<ScreenSpace, 2>;
-
 /// 3D point in the world space.
 pub type WorldPoint = Vector<WorldSpace, 3>;
 
 /// 3D vector in the world space.
 pub type WorldVector = Vector<WorldSpace, 3>;
-
-/// Transformation helper to transform the world space to ground space.
-pub type WorldToScreen = Transform<WorldSpace, ScreenSpace, 2, 3>;
 
 /// Transformation helper to transform the world space to world space.
 ///
