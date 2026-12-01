@@ -17,6 +17,7 @@ use isomancy_math::{
     consts::{FRAC_1_SQRT_3, SQRT_FRAC_2_3},
     ConstZero, Dot, Matrix, Space, Transform,
 };
+use isomancy_setup::{BASE_VIEW_HEIGHT, DEPTH_MARGIN};
 
 /// The camera's view axes: x points right, y up the screen and z into it.
 ///
@@ -34,16 +35,6 @@ impl Space<3> for CameraSpace {
 
 type PixelToWorld = Transform<PixelSpace, WorldSpace, 3, 3>;
 type WorldToCamera = Transform<WorldSpace, CameraSpace, 3, 3>;
-
-/// Grid units spanned by the viewport's height at `zoom == 1.0`. Larger shows
-/// more of the map; zoom scales it.
-const BASE_VIEW_HEIGHT: f32 = 16.0;
-
-/// Extra depth, in grid units, on both sides of the `look_at` point. It does not
-/// shrink with the zoom, so tall geometry is not clipped when zoomed in. Anything
-/// on screen up to `DEPTH_MARGIN / √3` (about 9 units) above the `look_at` point
-/// fits.
-const DEPTH_MARGIN: f32 = 16.0;
 
 /// Ground-plane foreshortening - `sin(35.264°) = 1/√3`. The grid's depth axis
 /// (Y) is scaled by this relative to the lateral axis (X), tilting the ground

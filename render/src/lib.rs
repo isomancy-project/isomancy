@@ -28,21 +28,11 @@ mod mesh;
 mod renderer;
 mod scene;
 
-use bytemuck::{Pod, Zeroable};
 pub use camera::Camera;
-use isomancy_math::{Dot, HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
+use isomancy_math::{Dot, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
+use isomancy_setup::WorldSpace;
 pub use renderer::{Renderer, RendererError};
 pub use scene::{surface_height, Facing, Shape, ShapeKind, Visibility};
-
-/// The world space.
-///
-/// Has a hexagonal basis and forms the foundation of the world.
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Pod, Zeroable)]
-pub struct WorldSpace;
-impl Space<3> for WorldSpace {
-    const BASIS: Matrix<3, 3> = HexSpace3D::BASIS;
-}
 
 /// A homogeneous 2D-Space for screen pixels.
 ///

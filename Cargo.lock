@@ -648,6 +648,7 @@ dependencies = [
  "isomancy-core",
  "isomancy-math",
  "isomancy-renderer",
+ "isomancy-setup",
  "isomancy-subsys",
 ]
 
@@ -672,9 +673,19 @@ dependencies = [
  "bytemuck",
  "isomancy-core",
  "isomancy-math",
+ "isomancy-setup",
  "pollster",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "isomancy-setup"
+version = "0.1.0"
+source = "git+https://github.com/isomancy-project/setup?tag=v0.1.1#ecc0cb084bae46e1b4a81acd520b94552de7f040"
+dependencies = [
+ "bytemuck",
+ "isomancy-math",
 ]
 
 [[package]]
