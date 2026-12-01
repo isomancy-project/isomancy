@@ -35,8 +35,15 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
 ├─ render/                   layer 2 - isomancy-renderer: wgpu; 3D meshes + camera
-└─ sample/                   layer 3 - the demo game (binary, composition root)
+├─ sample/                   layer 3 - the demo game (binary, composition root)
+└─ cli/                      isomancy-cli - the `isomancy` command line tool
 ```
+
+### The command line tool
+
+`cli/` builds the `isomancy` command, which creates new projects. It is a tool,
+not a layer: it depends on no engine crate, and no crate depends on it. See its
+[charter](crates/cli.md).
 
 ### Math is a separate project
 
