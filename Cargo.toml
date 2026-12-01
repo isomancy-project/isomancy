@@ -28,7 +28,8 @@ resolver = "2"
 #   subsys/*  layer 1 - isomancy-subsys
 #   render/   layer 2 - isomancy-renderer
 #   sample/   layer 3 - the demo game (depends on `isomancy`; nothing depends on it)
-members = ["core", "subsys", "render", "sample"]
+#   cli/      isomancy-cli - the `isomancy` command (depends on no engine crate)
+members = ["core", "subsys", "render", "sample", "cli"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).

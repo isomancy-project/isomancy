@@ -1,0 +1,23 @@
+//! The game's entry point.
+
+use isomancy::app::{run, AppError, Context, Game};
+use isomancy::math::ConstZero;
+use isomancy::render::{Shape, ShapeKind, WorldPoint};
+
+struct MyGame;
+
+impl Game for MyGame {
+    fn new(context: &mut Context) -> Self {
+        let entity = context.world.spawn();
+        context.world.insert(entity, WorldPoint::ZERO);
+        let shape = Shape::new(ShapeKind::Sphere, [0.6, 0.3, 0.8, 1.0]);
+        context.world.insert(entity, shape);
+        Self
+    }
+
+    fn update(&mut self, _context: &mut Context, _dt: f32) {}
+}
+
+fn main() -> Result<(), AppError> {
+    run::<MyGame>("{{PROJECT_NAME}}")
+}
