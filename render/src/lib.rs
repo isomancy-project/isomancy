@@ -30,7 +30,7 @@ mod scene;
 
 use bytemuck::{Pod, Zeroable};
 pub use camera::Camera;
-use isomancy_math::{HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
+use isomancy_math::{Dot, HexSpace3D, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
 pub use renderer::{Renderer, RendererError};
 pub use scene::{surface_height, Facing, Shape, ShapeKind, Visibility};
 
@@ -71,3 +71,14 @@ pub type WorldVector = Vector<WorldSpace, 3>;
 ///
 /// This is useful to scale, rotate, and / or translate an object.
 pub type WorldToWorld = Transform<WorldSpace, WorldSpace, 3, 3>;
+
+/// The world-space vector at the orthonormal reference coordinates `(x, y, z)`.
+/// Use it for shapes described in Cartesian coordinates.
+fn from_reference(x: f32, y: f32, z: f32) -> WorldVector {
+    const { Transform::<OrthSpace<3>, WorldSpace, 3, 3>::new(Matrix::IDENTITY) }.dot(&Vector::<
+        OrthSpace<3>,
+        3,
+    >::new(
+        x, y, z
+    ))
+}

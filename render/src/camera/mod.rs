@@ -11,10 +11,10 @@
 //! occlusion: points that are farther back or lower get a larger depth.
 //! [`Camera::pixel_to_world`] goes the other way, from a pixel to the world.
 
-use super::{PixelPoint, PixelSpace, WorldPoint, WorldSpace, WorldVector};
+use super::{from_reference, PixelPoint, PixelSpace, WorldPoint, WorldSpace, WorldVector};
 use bytemuck::{Pod, Zeroable};
 use isomancy_math::{
-    consts::{FRAC_1_SQRT_3, FRAC_2_SQRT_3, SQRT_FRAC_2_3},
+    consts::{FRAC_1_SQRT_3, SQRT_FRAC_2_3},
     ConstZero, Dot, Matrix, Space, Transform,
 };
 
@@ -53,14 +53,6 @@ const ISO_GROUND: f32 = FRAC_1_SQRT_3;
 /// On-screen rise per unit of hex height - `cos(35.264°) = √(2/3)`, the
 /// isometric complement of [`ISO_GROUND`] so height reads as true "up".
 const ISO_HEIGHT: f32 = SQRT_FRAC_2_3;
-
-/// The unit vector from the scene toward the viewer, `(0, -ISO_HEIGHT,
-/// ISO_GROUND)` in reference coordinates, converted to hex coordinates.
-const TOWARD_VIEWER: WorldVector = WorldVector::new(
-    -ISO_HEIGHT * FRAC_1_SQRT_3,
-    -ISO_HEIGHT * FRAC_2_SQRT_3,
-    ISO_GROUND,
-);
 
 /// A pan/zoom orthographic camera over grid space.
 #[derive(Debug, Clone, PartialEq)]
@@ -199,7 +191,7 @@ impl Camera {
     #[must_use]
     pub fn pixel_to_world(&self, px: (f32, f32)) -> (WorldPoint, WorldVector) {
         let point = self.unprojection().dot(&self.normalize_pixel(px));
-        (point, TOWARD_VIEWER)
+        (point, Self::toward_viewer())
     }
 
     /// Write the projection to the GPU if it changed since the last call.
@@ -223,12 +215,12 @@ impl Camera {
         self.dirty = false;
     }
 
-    /// The matrix from homogeneous world (hex) coordinates to clip space.
+    /// The matrix from homogeneous world coordinates to clip space.
     ///
     /// The projection is orthographic: the window is [`range`](Camera::range)
-    /// grid units tall, and its width follows from the aspect ratio, so nothing
-    /// is stretched. With `(x, y, h)` the offset from the `look_at` point in
-    /// reference coordinates:
+    /// reference units tall, and its width follows from the aspect ratio, so
+    /// nothing is stretched. With `(x, y, h)` the offset from the `look_at` point
+    /// in reference coordinates:
     ///
     /// ```txt
     /// clip.x = x / (range / 2 · width / height)
@@ -249,7 +241,7 @@ impl Camera {
             [0.0, 1.0 / half_height, 0.0],
             [0.0, 0.0, 0.5 / depth_reach],
         ]));
-        let position = self.look_at + depth_reach * TOWARD_VIEWER;
+        let position = self.look_at + depth_reach * Self::toward_viewer();
         scale
             .dot(&WorldToCamera::new(Matrix::IDENTITY))
             .to_affine_translate_first(&(-position))
@@ -262,7 +254,7 @@ impl Camera {
     fn unprojection(&self) -> PixelToWorld {
         let half_height = 0.5 * self.range();
         let half_width = half_height * self.ratio();
-        // `new` expects reference coordinates, but `look_at` is in hex ones.
+        // `new` expects reference coordinates, but `look_at` is in world ones.
         let [center] = WorldSpace::BASIS.dot(&self.look_at.to_matrix()).into();
         PixelToWorld::new(Matrix::new([
             [half_width, 0.0, 0.0],
@@ -299,6 +291,13 @@ impl Camera {
         let (w, h) = self.wsize;
         let (x, y) = (px.0 / w, px.1 / h);
         PixelPoint::new(x, y, 1.0)
+    }
+
+    /// The unit vector from the scene toward the viewer, `(0, -ISO_HEIGHT,
+    /// ISO_GROUND)` in reference coordinates, converted to world coordinates.
+    #[inline]
+    fn toward_viewer() -> WorldVector {
+        from_reference(0.0, -ISO_HEIGHT, ISO_GROUND)
     }
 }
 
