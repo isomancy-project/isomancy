@@ -48,3 +48,6 @@ excessive_nesting = "warn" # nesting depth: extract rather than indent deeper
 # Generate LaTeX-style math expressions.
 [package.metadata.docs.rs]
 rustdoc-args = ["--html-in-header", "katex-header.html"]
+
+[lints]
+workspace = true
