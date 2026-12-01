@@ -1,8 +1,15 @@
 [package]
 name = "isomancy"
+description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
-description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
+rust-version = "1.97.0"
+repository = "https://github.com/isomancy-project/isomancy"
 
 # The umbrella facade re-exports each engine layer as `isomancy::<layer>`.
 # Engine crates depend on one another directly (never through this facade).
