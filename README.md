@@ -57,4 +57,4 @@ See [sample/src/main.rs](sample/src/main.rs) for its controls, and
 
 ## License
 
-Not yet specified.
+MIT or Apache-2.0.
