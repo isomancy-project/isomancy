@@ -10,7 +10,7 @@
 **Crate layout.** `isomancy-renderer` (dir `render/`), **layer 2**, re-exported
 by the facade as `isomancy::render`. As a layer-2 crate it may depend on `core`
 and the layer-1 subsystems (`subsys`) - and on `wgpu`/`winit` - but nothing
-depends on it except the facade and `sample`. Layout and dependency direction:
+depends on it except the facade and `app`. Layout and dependency direction:
 [architecture.md](../architecture.md#the-workspace).
 
 ## Responsibility (the one job)
@@ -18,13 +18,13 @@ depends on it except the facade and `sample`. Layout and dependency direction:
 `render` turns **engine state into pixels on the screen** using `wgpu`. It owns
 every GPU concept in the project - the surface, device, queue, pipelines,
 shaders, the depth buffer, textures, samplers, bind groups, and the per-frame
-render pass - and nothing else touches them. Given a window (from `sample`), it
+render pass - and nothing else touches them. Given a window (from `app`), it
 configures a swapchain and a depth buffer and draws the `World`'s entities as
 flat-shaded **3D meshes**.
 
 Its scope grows with the milestones:
 
-- **M1 - window + init:** create a `wgpu` surface for the `sample` window,
+- **M1 - window + init:** create a `wgpu` surface for the game window,
   pick an adapter, open a device/queue, configure the swapchain, and clear the
   frame to a color each present. Proves the GPU stack is alive.
 - **M2 - first sprite:** upload one `assets::Image` into a `wgpu::Texture`,
@@ -64,13 +64,13 @@ The current 3D meshes are untextured, so `render` no longer consumes
 
 ## Who owns the window (resolves architecture A2)
 
-**`sample` owns the `winit` event loop and the `Window`; `render` owns the
+**`app` owns the `winit` event loop and the `Window`; `render` owns the
 surface** built from it (architecture rule 5). `Renderer::new` takes an
 `Arc<Window>` and calls `wgpu::Instance::create_surface` on it, yielding a
 `Surface<'static>` (the `Arc` keeps the window alive for the surface's life).
-The game pumps events, calls `resize` on `Resized`, and `render` on
+`app` pumps events, calls `resize` on `Resized`, and `render` on
 `RedrawRequested`. The renderer never runs a loop or reads input - that stays in
-`sample`/`input`.
+`app`/`input`.
 
 ## Public API surface (sketch - will evolve)
 
@@ -78,7 +78,7 @@ The game pumps events, calls `resize` on `Resized`, and `render` on
 
 - `Renderer::new(window: Arc<Window>, camera: &mut Camera) -> Result<Renderer, RendererError>`
   - synchronous (blocks on the async `wgpu` init via `pollster` internally, so
-  `sample` needs no async runtime). Creates the instance/surface/adapter/device,
+  `app` needs no async runtime). Creates the instance/surface/adapter/device,
   configures the swapchain, allocates the depth buffer, and builds the scene
   pipelines. **No texture parameter** - the flat-shaded meshes are untextured, so
   the old `tile_texture: &Image` argument is gone.
@@ -90,7 +90,7 @@ The game pumps events, calls `resize` on `Resized`, and `render` on
   - project `world`'s drawables through `camera`, clear color and depth, draw the
   depth-tested meshes (solid pass, then the ghost pass), present. **Transient**
   surface errors are absorbed here (`Lost`/`Outdated` reconfigure and skip the
-  frame) so `sample` never has to name a `wgpu` type; only an unrecoverable error
+  frame) so `app` never has to name a `wgpu` type; only an unrecoverable error
   surfaces.
 
 **`Camera`** - a pan/zoom orthographic view over the hex world with a **true
@@ -181,7 +181,7 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 ## Out of scope (v1)
 
 - **No windowing or event loop, no input.** `render` receives a `Window` and
-  draws; `sample` owns the loop and feeds `input` (architecture rule 5).
+  draws; `app` owns the loop and feeds `input` (architecture rule 5).
 - **No asset decoding or file IO** - when textured art returns it will consume an
   already-decoded `Image`; loading/atlases live in `assets`.
 - **No game rules or ECS mutation** - it *reads* the `World` to draw; it never
@@ -213,6 +213,6 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
   (sRGB) format so alpha blending (the ghost pass) is gamma-correct. When textured
   art returns it will upload as `Rgba8UnormSrgb` to match. Revisit if an HDR or
   non-sRGB target is ever needed.
-- **RN4 - Sync vs. async init.** `new` blocks via `pollster` to keep `sample`
+- **RN4 - Sync vs. async init.** `new` blocks via `pollster` to keep `app`
   free of an async runtime. If loading ever goes async (streaming assets),
   reconsider - but not for the v1 demo.

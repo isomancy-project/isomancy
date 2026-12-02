@@ -35,7 +35,8 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
 ├─ render/                   layer 2 - isomancy-renderer: wgpu; 3D meshes + camera
-├─ sample/                   layer 3 - the demo game (binary, composition root)
+├─ app/                      layer 3 - isomancy-app: window, loop, frame order
+├─ sample/                   layer 4 - the demo game (binary, composition root)
 └─ cli/                      isomancy-cli - the `isomancy` command line tool
 ```
 
@@ -71,12 +72,14 @@ depend on one another **directly** (never through the facade - that would cycle)
 graph TD
     sample[sample #40;binary#41;]
     isomancy[isomancy #40;facade#41;]
+    app[app]
     renderer[render]
     subsys[subsys #40;assets, input, physics, persistence#41;]
     core[core]
     math[isomancy-math #40;separate project#41;]
 
     sample --> isomancy
+    isomancy --> app
     isomancy --> renderer
     isomancy --> subsys
     isomancy --> core
@@ -85,6 +88,9 @@ graph TD
     renderer --> core
     renderer --> math
     renderer --> subsys
+    app --> renderer
+    app --> subsys
+    app --> core
     subsys --> core
 ```
 
@@ -105,7 +111,8 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 | 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
 | 2 - Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `isomancy-math`, `wgpu`, `winit`, `pollster`, `bytemuck` |
 | - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math` |
-| 3 - Composition root | `sample/` | `sample` | `isomancy` (facade) | `winit` (owns the event loop) |
+| 3 - App runner | `app/` | `isomancy-app` | `core`, `subsys`, `render` | `winit` (owns the event loop and window) |
+| 4 - Composition root | `sample/` | `sample` | `isomancy` (facade) | - |
 
 ## The golden rules (this is the whole point)
 
@@ -114,6 +121,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    from [`isomancy-math`](#math-is-a-separate-project).
 2. **Nothing depends on `sample`.** The game is a leaf. If an engine crate ever
    needs something from `sample`, that thing belongs in an engine crate instead.
+   Likewise, no engine crate depends on `app`, except the facade.
 3. **No cycles, ever.** If crate A needs B and B needs A, the shared piece
    belongs in a lower crate (usually `core`). Rust will refuse to compile a
    cycle - treat that error as a design signal, not an obstacle to work around.
@@ -123,24 +131,29 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    the layer-1 subsystems are **modules of one crate (`isomancy-subsys`)**, so
    the compiler no longer refuses a sideways `use`; keep the modules from
    reaching into each other by review, not by `cargo`.
-5. **The game owns the loop.** For v1 the `sample` binary owns the `winit` event
-   loop, creates the window, feeds raw events to `input`, hands the window to
-   `render` for surface creation, steps `physics`, and calls `render`.
+5. **`app` owns the loop.** The `app` crate owns the `winit` event loop,
+   creates the window, feeds raw events to `input`, hands the window to
+   `render` for surface creation, and calls the game's `update` and `render`
+   each frame. The game does not run a loop; it implements `Game`.
    `core` provides *timing helpers* (a clock / fixed-timestep accumulator), not
-   the loop itself. (See open question below about extracting a reusable runner.)
+   the loop itself. See [A1](#open-questions-architecture-level).
 6. **Engine crates never depend on the `isomancy` facade.** The facade re-exports
-   them for `sample`/external consumers; an engine crate reaching *up* into it
+   them for games and external consumers; an engine crate reaching *up* into it
    would form a cycle. Engine crates use each other by package name directly.
 
 ## How a frame flows (v1)
 
 ```txt
-game loop (in `sample`, driven by winit):
+frame loop (in `app`, driven by winit):
   ├─ input:    translate this frame's winit events → InputState         (input → core)
   ├─ physics:  integrate dynamics, resolve collisions on the World      (physics → core)
-  ├─ sample:   apply game rules / interactions to the World             (sample → core)
-  └─ render:   read World (WorldPoint, Shape) → draw 3D meshes           (render → core)
+  ├─ game:     `Game::update` applies game rules to the World           (game → core)
+  ├─ render:   read World (WorldPoint, Shape) → draw 3D meshes           (render → core)
+  └─ input:    `end_frame` clears this frame's presses and scroll
 ```
+
+`physics` does not exist yet, so `app` does not call it. For what is built so
+far, see the [`app` charter](crates/app.md#status).
 
 Everything reads and writes the ECS `World` defined in `core`; the subsystems
 never talk to each other directly.
@@ -158,10 +171,10 @@ per engine crate as each is built.
 ## Open questions (architecture-level)
 
 - **A1 - Reusable runner/app crate?** **Resolved:** yes, a small `app` crate.
-  See the [setup design](superpowers/specs/2026-12-01-setup-design.md#the-app-crate).
-  Until it is built, `sample` owns the event loop, as described above.
-- **A2 - Does `render` own the window/surface, or does `sample`?** **Resolved -
-  `sample` owns the `winit` event loop and `Window`; `render` owns the surface
+  See the [setup design](superpowers/specs/2026-12-01-setup-design.md#the-app-crate)
+  and its [charter](crates/app.md).
+- **A2 - Does `render` own the window/surface, or does the game?** **Resolved -
+  `app` owns the `winit` event loop and `Window`; `render` owns the surface
   built from it.** The details (the `Arc<Window>` signature, the
   `Surface<'static>` lifetime) live once in the render charter:
   [crates/render.md](crates/render.md#who-owns-the-window-resolves-architecture-a2).

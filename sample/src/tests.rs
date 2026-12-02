@@ -2,7 +2,7 @@
 
 use isomancy::math::consts::{FRAC_PI_4, TAU};
 use isomancy::math::{Dot, Matrix, OrthSpace, Transform, Vector};
-use isomancy::render::surface_height;
+use isomancy::render::{surface_height, Camera};
 use isomancy::setup::WorldSpace;
 
 use super::*;

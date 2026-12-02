@@ -1,44 +1,36 @@
-//! The Isomancy demo game - layer 3, the composition root.
+//! The Isomancy demo game - layer 4, the composition root.
 //!
 //! For M4 the scene becomes a small 3D world of flat-shaded meshes: a hex-slab
 //! terrain patch with a raised central cluster, a few free-standing shapes (a
 //! house, a cylinder, a sphere), a player [`Prism`](isomancy::render::ShapeKind)
-//! that glides across the field under a mouse-aimed [`Marker`], a stationary NPC
-//! that demonstrates honest occlusion, and a following pan/zoom camera. It owns
-//! the `winit` event loop and window (architecture rule 5), builds the scene as
-//! entities in the `core` `World` (tiles and actors both carry a
-//! [`WorldPoint`] position and a [`Shape`](isomancy::render::Shape)),
-//! and each frame steps the game then hands the `World` plus a
-//! [`Camera`](isomancy::render::Camera) to the renderer.
+//! that glides across the field under a mouse-aimed
+//! [`Marker`](isomancy::render::ShapeKind), a stationary NPC, and a following
+//! pan/zoom camera. It builds the scene as entities in the [`World`] (tiles and
+//! actors both carry a [`WorldPoint`] and a [`Shape`]. Each frame steps the game
+//! with [`Game::update`].
 //!
-//! Controls: **WASD** or the **arrow keys** move the player (speed scaled by the
-//! frame delta, so diagonals aren't faster); the **mouse** aims the player and
-//! its marker; the **wheel** zooms the camera, as do the `+`/`-` keys. The
-//! player has [`Visibility::Always`], so raised tiles that would cover it fade to
-//! a translucent ghost; the NPC is left [`Occludable`](isomancy::render::Visibility::Occludable),
-//! so the raised central cluster simply hides it - the contrast is the point.
+//! Controls: **WASD** or the **arrow keys** move the player. Speed is normalized
+//! and scaled by the frame delta `dt`, so diagonals aren't faster. The **mouse**
+//! aims the player and its marker. The **wheel** zooms the camera, as do the
+//! `+`/`-` keys. The player has [`Visibility::Always`], so raised tiles that would
+//! cover it fade to a translucent ghost. For now, the NPC shares the same
+//! visibility as the player, until line-of-sight is implemented.
 //!
 //! Objects and actors rest on the terrain surface automatically (the renderer
 //! lifts each by its hex height `h`), so everything on flat ground uses `h = 0`.
 //!
-//! Everything reaches the engine through the `isomancy` facade; nothing here
-//! names `wgpu` - the renderer keeps GPU types behind its own API.
+//! Everything reaches the engine through the `isomancy` facade.
 
-use std::f32::consts::FRAC_PI_4;
-use std::sync::Arc;
-
+use isomancy::app::{self, Game};
 use isomancy::core::ecs::{Entity, World};
-use isomancy::core::time::Clock;
-use isomancy::math::{ConstZero, HexSpace2D, Vector};
+use isomancy::math::{
+    consts::{FRAC_PI_4, FRAC_PI_6},
+    ConstZero, HexSpace2D, Vector,
+};
 use isomancy::render::{
-    surface_height, Camera, Facing, Renderer, RendererError, Shape, ShapeKind, Visibility,
-    WorldPoint, WorldVector,
+    surface_height, Facing, Shape, ShapeKind, Visibility, WorldPoint, WorldVector,
 };
 use isomancy::subsys::input::{InputState, Key};
-use winit::application::ApplicationHandler;
-use winit::event::{MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::window::{Window, WindowId};
 
 /// Radius of the hexagonal map, in tiles from the center.
 const MAP_RADIUS: i32 = 6;
@@ -58,15 +50,11 @@ const ZOOM_PER_NOTCH: f32 = 0.95;
 /// the direction would only be noise.
 const MIN_AIM_DISTANCE: f32 = 1e-3;
 
-/// Pixels of high-resolution (`PixelDelta`) scroll treated as one wheel notch,
-/// so trackpads and classic wheels feel roughly alike.
-const PIXELS_PER_LINE: f32 = 60.0;
-
 /// The player's starting grid-space position (the map origin).
 const PLAYER_START: WorldPoint = WorldPoint::ZERO;
 
 /// The NPC's grid-space position - a few tiles up/back (larger grid Y) so the
-/// raised central cluster sits between it and the viewer and hides it.
+/// raised central cluster sits between it and the viewer.
 const NPC_POS: WorldPoint = WorldPoint::new(0.0, 3.0, 0.0);
 
 /// The player's color: a bright magenta that reads against the cool/gold tiles.
@@ -87,31 +75,20 @@ const CYLINDER_COLOR: [f32; 4] = [0.30, 0.60, 0.85, 1.0];
 /// The demo sphere's color: a soft violet.
 const SPHERE_COLOR: [f32; 4] = [0.60, 0.30, 0.80, 1.0];
 
-/// The house's yaw, so its gable ridge faces the viewer at a pleasant angle.
-const HOUSE_YAW: f32 = std::f32::consts::FRAC_PI_4;
+/// The house's yaw, so it faces the viewer at a pleasant angle.
+const HOUSE_YAW: f32 = FRAC_PI_6;
 
-fn main() {
-    let event_loop = EventLoop::new().expect("create the winit event loop");
-    // Poll continuously so movement animates every iteration (`about_to_wait`
-    // then requests the next redraw).
-    event_loop.set_control_flow(ControlFlow::Poll);
-
-    let mut app = App::new();
-    event_loop.run_app(&mut app).expect("run the event loop");
+fn main() -> Result<(), app::AppError> {
+    app::run::<Demo>("Isomancy - WASD/arrows move, mouse aims, wheel zooms")
 }
 
 /// Marker component tagging the player entity (kept for game-side queries).
 struct Player;
 
-/// The application state: the scene, view, input, and clock exist up front; the
-/// window and renderer are created lazily on `resumed`, when a window can exist.
-struct App {
-    window: Option<Arc<Window>>,
-    renderer: Option<Renderer>,
-    world: World,
-    camera: Camera,
-    input: InputState,
-    clock: Clock,
+/// The demo game state.
+///
+/// Contains a player character with its marker and position.
+struct Demo {
     /// The player entity, so its `Vector` and `Facing` can be rewritten each frame.
     player: Entity,
     /// The aim marker entity, kept at the player and rotated toward the cursor.
@@ -119,177 +96,87 @@ struct App {
     /// The player's continuous grid-space position (the source of truth; the
     /// entity's `Point` is derived from it each frame).
     player_pos: WorldPoint,
-    /// Last-known surface size in physical pixels, for cursor unprojection.
-    size: (u32, u32),
 }
 
-impl App {
-    fn new() -> Self {
+impl Game for Demo {
+    fn new(context: &mut app::Context) -> Self {
         let mut world = build_scene();
         spawn_objects(&mut world);
         spawn_npc(&mut world);
         let player = spawn_player(&mut world, PLAYER_START);
         let marker = spawn_marker(&mut world, PLAYER_START);
+        context.world = world;
         Self {
-            window: None,
-            renderer: None,
-            world,
-            camera: Camera::new(),
-            input: InputState::new(),
-            clock: Clock::new(),
             player,
             marker,
             player_pos: PLAYER_START,
-            size: (1, 1),
         }
+    }
+
+    fn update(&mut self, context: &mut app::Context, dt: f32) {
+        self.apply_movement(context, dt);
+        apply_wheel_zoom(context);
+        apply_key_zoom(context);
+        self.sync_actor_positions(context);
+        context.camera.look_at(self.player_pos);
+        self.aim_at_cursor(context);
     }
 }
 
-impl ApplicationHandler for App {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        // `resumed` can fire again (e.g. on Android); build the window once.
-        if self.window.is_some() {
-            return;
-        }
-        let title = "Isomancy - WASD/arrows move, mouse aims, wheel zooms";
-        let attributes = Window::default_attributes().with_title(title);
-        let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::new(window),
-            Err(err) => {
-                eprintln!("failed to create window: {err}");
-                event_loop.exit();
-                return;
-            }
-        };
-
-        let inner = window.inner_size();
-        self.size = (inner.width.max(1), inner.height.max(1));
-        match Renderer::new(window.clone(), &mut self.camera) {
-            Ok(renderer) => {
-                self.renderer = Some(renderer);
-                self.window = Some(window);
-            }
-            Err(err) => {
-                eprintln!("failed to initialize renderer: {err}");
-                event_loop.exit();
-            }
-        }
+fn apply_key_zoom(context: &mut app::Context) {
+    if context.input.is_held(Key::Plus) {
+        context.camera.zoom_by(1.0 / ZOOM_STEP);
     }
-
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => {
-                self.size = (size.width.max(1), size.height.max(1));
-                self.camera.update_window_size(self.size);
-                if let Some(renderer) = self.renderer.as_mut() {
-                    renderer.resize(size.width, size.height);
-                }
-            }
-            WindowEvent::KeyboardInput { event, .. } => self.input.process_key(&event),
-            WindowEvent::CursorMoved { position, .. } => {
-                self.input.set_cursor(position.x as f32, position.y as f32);
-            }
-            WindowEvent::MouseWheel { delta, .. } => self.input.add_scroll(scroll_scalar(delta)),
-            WindowEvent::RedrawRequested => {
-                let dt = self.clock.tick().as_secs_f32();
-                self.step(dt);
-                if let Err(err) = self.draw() {
-                    eprintln!("render error: {err}");
-                    event_loop.exit();
-                }
-                self.input.end_frame();
-            }
-            _ => {}
-        }
-    }
-
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        // Under `ControlFlow::Poll`, drive a fresh frame every iteration.
-        if let Some(window) = &self.window {
-            window.request_redraw();
-        }
+    if context.input.is_held(Key::Minus) {
+        context.camera.zoom_by(ZOOM_STEP);
     }
 }
 
-impl App {
-    /// Render the current frame, if the renderer exists yet.
-    fn draw(&mut self) -> Result<(), RendererError> {
-        if let Some(renderer) = self.renderer.as_mut() {
-            renderer.render(&self.world, &mut self.camera)?;
-        }
-        Ok(())
+fn apply_wheel_zoom(context: &mut app::Context) {
+    let s = context.input.scroll();
+    if s != 0.0 {
+        context.camera.zoom_by(ZOOM_PER_NOTCH.powf(s));
     }
+}
 
-    /// Advance the game by `dt` seconds: move the player, apply zoom, sync the
-    /// player and marker positions, follow with the camera, and aim at the cursor.
-    fn step(&mut self, dt: f32) {
-        self.apply_movement(dt);
-        self.apply_wheel_zoom();
-        self.apply_key_zoom();
-        self.sync_actor_positions();
-        // Move the camera first, so the cursor is unprojected with the view that
-        // is about to be drawn.
-        self.camera.look_at(self.player_pos);
-        self.aim_at_cursor();
+fn set_facing(context: &mut app::Context, entity: Entity, yaw: f32) {
+    if let Some(facing) = context.world.get_mut::<Facing>(entity) {
+        *facing = Facing(yaw);
     }
+}
 
+impl Demo {
     /// Integrate the held movement keys into the player's grid position.
-    fn apply_movement(&mut self, dt: f32) {
-        let dir = movement_dir(&self.input);
+    fn apply_movement(&mut self, context: &app::Context, dt: f32) {
+        let dir = movement_dir(&context.input);
         if dir != WorldVector::ZERO {
             // Normalize so diagonal movement isn't faster than the axes.
             self.player_pos += dir.normalize() * SPEED * dt;
         }
     }
 
-    /// Zoom by the accumulated wheel scroll this frame (nothing if it was zero).
-    fn apply_wheel_zoom(&mut self) {
-        let s = self.input.scroll();
-        if s != 0.0 {
-            self.camera.zoom_by(ZOOM_PER_NOTCH.powf(s));
-        }
-    }
-
-    /// Zoom while `+` / `-` is held (a gentle per-frame factor feels smooth).
-    fn apply_key_zoom(&mut self) {
-        if self.input.is_held(Key::Plus) {
-            self.camera.zoom_by(1.0 / ZOOM_STEP);
-        }
-        if self.input.is_held(Key::Minus) {
-            self.camera.zoom_by(ZOOM_STEP);
-        }
-    }
-
     /// Copy the player's grid position onto the player and marker `Point`s (the
     /// marker rides along at the player's feet).
-    fn sync_actor_positions(&mut self) {
-        let fhex = self.player_pos;
-        if let Some(pos) = self.world.get_mut::<WorldPoint>(self.player) {
-            *pos = fhex;
+    fn sync_actor_positions(&mut self, context: &mut app::Context) {
+        let player_pos = self.player_pos;
+        if let Some(pos) = context.world.get_mut::<WorldPoint>(self.player) {
+            *pos = player_pos;
         }
-        if let Some(pos) = self.world.get_mut::<WorldPoint>(self.marker) {
-            *pos = fhex;
+        if let Some(pos) = context.world.get_mut::<WorldPoint>(self.marker) {
+            *pos = player_pos;
         }
     }
 
     /// Point the player and marker toward the ground under the cursor. They keep
     /// their facing while the cursor is on the player or has not been seen yet.
-    fn aim_at_cursor(&mut self) {
-        let Some(px) = self.input.cursor() else {
+    fn aim_at_cursor(&mut self, context: &mut app::Context) {
+        let Some(px) = context.input.cursor() else {
             return;
         };
-        let (point, ray) = self.camera.pixel_to_world(px);
+        let (point, ray) = context.camera.pixel_to_world(px);
         if let Some(yaw) = aim_yaw(&self.player_pos, point, ray) {
-            self.set_facing(self.player, yaw);
-            self.set_facing(self.marker, yaw);
-        }
-    }
-
-    /// Overwrite an entity's `Facing` yaw, if it has one.
-    fn set_facing(&mut self, entity: Entity, yaw: f32) {
-        if let Some(facing) = self.world.get_mut::<Facing>(entity) {
-            *facing = Facing(yaw);
+            set_facing(context, self.player, yaw);
+            set_facing(context, self.marker, yaw);
         }
     }
 }
@@ -298,8 +185,9 @@ impl App {
 /// cursor is on the player and there is no direction to aim in.
 ///
 /// The cursor's line of sight passes through `point` along `ray`, as returned by
-/// [`Camera::pixel_to_world`]. The ground is drawn at its [`surface_height`], not
-/// at the player's hex height, so follow the line to that height first.
+/// [`Camera::pixel_to_world`](isomancy::render::Camera::pixel_to_world).
+/// The ground is drawn at its [`surface_height`], not at the player's hex height,
+/// so follow the line to that height first.
 fn aim_yaw(player: &WorldPoint, point: WorldPoint, ray: WorldVector) -> Option<f32> {
     let rise = surface_height(player.z()) - point.z();
     let offset = point + (rise / ray.z()) * ray - *player;
@@ -319,20 +207,12 @@ fn movement_dir(input: &InputState) -> WorldVector {
         dir -= WorldVector::new(1.0, 2.0, 0.0);
     }
     if input.is_held(Key::D) || input.is_held(Key::Right) {
-        dir += WorldVector::new(2.0, 0.0, 0.0);
+        dir += WorldVector::new(1.0, 0.0, 0.0);
     }
     if input.is_held(Key::A) || input.is_held(Key::Left) {
-        dir -= WorldVector::new(2.0, 0.0, 0.0);
+        dir -= WorldVector::new(1.0, 0.0, 0.0);
     }
     dir
-}
-
-/// Reduce a `winit` scroll delta to one signed scalar in wheel-notch units.
-fn scroll_scalar(delta: MouseScrollDelta) -> f32 {
-    match delta {
-        MouseScrollDelta::LineDelta(_, y) => y,
-        MouseScrollDelta::PixelDelta(p) => p.y as f32 / PIXELS_PER_LINE,
-    }
 }
 
 /// Spawn the player: a bright, always-visible, cursor-aimed prism at `pos`.
@@ -357,9 +237,8 @@ fn spawn_marker(world: &mut World, pos: WorldPoint) -> Entity {
     entity
 }
 
-/// Spawn the stationary demo NPC: an `Occludable` prism placed on the far side
-/// of the raised central cluster, so the cluster hides it (the counterpoint to
-/// the player's ghost). Occludable is the default, so no `Visibility` is added.
+/// Spawn the stationary demo NPC: a prism placed on the far side of the raised
+/// central cluster.
 fn spawn_npc(world: &mut World) {
     let entity = world.spawn();
     world.insert(entity, NPC_POS);

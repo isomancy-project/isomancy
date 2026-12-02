@@ -1,0 +1,14 @@
+[package]
+name = "isomancy-app"
+version.workspace = true
+edition.workspace = true
+description = "Isomancy engine, layer 3: app"
+
+[dependencies]
+isomancy-core = { path = "../core" }
+isomancy-renderer = { path = "../render" }
+isomancy-subsys = { path = "../subsys" }
+winit.workspace = true
+
+[lints]
+workspace = true
