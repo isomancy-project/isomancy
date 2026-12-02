@@ -19,10 +19,12 @@ You delegate implementation; you don't casually edit crates yourself.
 - **Layer 1 subsystems** (`isomancy-subsys`) - assets, input, physics,
   persistence. Each depends only on `core`; never on each other. → **subsys-agent**
 - **Layer 2 `render`** (`isomancy-renderer`) - wgpu/winit drawing. Depends on
-  `core` + `isomancy-subsys`, plus `isomancy-math` (a separate project). →
+  `core`, plus `isomancy-math` and `isomancy-setup` (separate projects). →
   **render-agent**
-- **Layer 3 `sample`** - game + composition root; owns the loop; a leaf nothing
-  depends on. → **sample-agent**
+- **Layer 3 `app`** (`isomancy-app`) - the window and game loop; a game
+  implements its `Game` trait. No specialist yet: handle it here.
+- **Layer 4 `sample`** - the demo game; a leaf nothing depends on. →
+  **sample-agent**
 - **Docs & specs** - PRD, AGENTS.md, charters, architecture. → **docs-agent**
 
 ## The golden rules you protect
@@ -32,9 +34,9 @@ You delegate implementation; you don't casually edit crates yourself.
 3. **No cycles, ever.** A Rust cycle-compile error is a *design signal* - move the
    shared piece down a layer; never work around it.
 4. No sideways deps within a layer.
-5. `sample` owns the loop; `core` provides timing helpers, not the loop.
-6. Engine crates never depend on the `isomancy` facade - only `sample`/external
-   consumers do.
+5. `app` owns the loop; `core` provides timing helpers, not the loop.
+6. Engine crates never depend on the `isomancy` facade - only games and other
+   external consumers do.
 
 ## How you operate
 1. **Locate ownership first.** Map each part of a request to the layer that owns

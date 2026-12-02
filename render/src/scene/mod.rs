@@ -34,7 +34,8 @@ use wgpu::util::DeviceExt;
 use crate::mesh::{self, Vertex};
 use crate::{Camera, WorldPoint, WorldSpace, WorldToWorld, WorldVector};
 
-/// Thickness of a flat (`h == 0`) hex slab, in grid units - a thin ground tile.
+/// Thickness of a flat (`h == 0`) hex slab, in world space units - a thin ground
+/// tile.
 const SLAB_THICKNESS: f32 = 0.25;
 
 /// Extra slab height per unit of hex height `h`: a raised tile grows into a

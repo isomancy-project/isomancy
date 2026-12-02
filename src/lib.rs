@@ -4,6 +4,9 @@
 //! and the umbrella facade over its layered crates. Depend on this one crate
 //! and reach each engine layer by name:
 //!
+//! - [`setup`] - the world space and view settings (`isomancy-setup`, a
+//!   separate project). Each game has its own copy, used through Cargo's
+//!   `[patch]`.
 //! - [`math`] - vectors, matrices and transforms with compile-time checked
 //!   spaces (`isomancy-math`, a separate project).
 //! - [`core`] - layer 0: ECS and timing (`isomancy-core`).
@@ -27,10 +30,10 @@
 //!
 //! ## Not the way engine crates talk to each other
 //!
-//! This facade is a convenience for *consumers* (the `sample` game). Engine
+//! This facade is a convenience for *consumers* (games). Engine
 //! crates depend on one another **directly** - e.g. `renderer` → `isomancy-core`,
-//! not `renderer` → `isomancy`. The facade sits just below `sample` in the
-//! layering; routing an engine crate through it would form a dependency cycle.
+//! not `renderer` → `isomancy`. The facade sits just below the games in
+//! the layering; routing an engine crate through it would form a dependency cycle.
 
 pub use isomancy_setup as setup;
 

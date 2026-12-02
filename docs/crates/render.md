@@ -58,9 +58,8 @@ The load-bearing design line, mirroring `assets`: **only `render` speaks
 `wgpu`.** `core` gives it ECS types and `isomancy-math` gives it math types; the
 renderer is the single place textures, pipelines, and the depth buffer exist.
 This keeps `render → core` acyclic and keeps GPU types out of the lower layers.
-The current 3D meshes are untextured, so `render` no longer consumes
-`assets::Image` - the dependency on `subsys` is kept for when textured sprites
-(R1) return.
+The current 3D meshes are untextured, so `render` does not depend on `subsys`
+today. It will again when textured sprites (R1) need `assets::Image`.
 
 ## Who owns the window (resolves architecture A2)
 
@@ -112,9 +111,11 @@ replacement for the old `Sprite`). `Shape { kind: ShapeKind, color: [f32; 4] }`:
 a mesh choice plus a flat linear-RGBA color, lit by the scene's one directional
 light. Its position is the entity's `WorldPoint` component.
 
-**Spaces** - `render` defines the engine's spaces, such as `WorldSpace`, and
-aliases such as `WorldPoint`, using `isomancy-math`. Space types used in GPU data
-must also be `Pod` and `Zeroable`. See [lib.rs](../../render/src/lib.rs).
+**Spaces** - `WorldSpace` comes from `isomancy-setup`, so a game can change it
+(see [architecture.md](../architecture.md#the-setup-crate)). `render` defines
+aliases such as `WorldPoint` and its own spaces, such as `PixelSpace`, using
+`isomancy-math`. Space types used in GPU data must also be `Pod` and
+`Zeroable`. See [lib.rs](../../render/src/lib.rs).
 
 **`ShapeKind`** - which procedural mesh a drawable is: `HexSlab` (the
 ground/terrain tile, its column height from the position's `z`), `House`,
@@ -154,14 +155,13 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 ## Dependencies
 
 - **Internal:** `isomancy-core` (ECS vocabulary - reads `World` for positions
-  and `Shape`s) and `isomancy-subsys` (kept as a dependency, but its
-  `assets::Image` is presently **unused** - the 3D meshes are untextured; the
-  dep will be used again when textured sprites return, R1). Never `sample`;
-  never the facade.
+  and `Shape`s). `isomancy-subsys` returns with textured sprites (R1). Never
+  `app`, a game or the facade.
 - **External (v1):** `wgpu` (GPU), `winit` (the `Window` type it builds a
   surface from), `pollster` (block on `wgpu`'s async init so the public API is
   sync), `bytemuck` (cast POD vertex/instance/uniform structs to bytes),
-  `isomancy-math` (vectors, matrices, transforms and rotations).
+  `isomancy-math` (vectors, matrices, transforms and rotations),
+  `isomancy-setup` (`WorldSpace` and the view settings).
   All pinned in `[workspace.dependencies]`.
 
 ## In scope (v1, as milestones demand)

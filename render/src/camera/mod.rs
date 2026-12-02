@@ -45,7 +45,7 @@ const ISO_GROUND: f32 = FRAC_1_SQRT_3;
 /// isometric complement of [`ISO_GROUND`] so height reads as true "up".
 const ISO_HEIGHT: f32 = SQRT_FRAC_2_3;
 
-/// A pan/zoom orthographic camera over grid space.
+/// A pan/zoom orthographic camera over the world space.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camera {
     /// Window size in pixels.
@@ -145,13 +145,13 @@ impl Camera {
         self.dirty = true;
     }
 
-    /// Shift the view by `delta` world grid units (e.g. from drag or arrow keys).
+    /// Shift the view by `delta` world space units (e.g. from drag or arrow keys).
     pub fn pan(&mut self, delta: WorldVector) {
         self.look_at += delta;
         self.dirty = true;
     }
 
-    /// Center the view on `center` world grid units - the follow-a-target
+    /// Center the view on `center` world space units - the follow-a-target
     /// primitive.
     ///
     /// Snaps the camera so `center` sits at the middle of the window; drive it
@@ -219,8 +219,8 @@ impl Camera {
     /// clip.z = (y · ISO_HEIGHT - h · ISO_GROUND) / (2 · depth_reach) + 0.5
     /// ```
     ///
-    /// The depth range covers [`depth_reach`](Camera::depth_reach) grid units in
-    /// front of the `look_at` point and the same behind it, along the view
+    /// The depth range covers [`depth_reach`](Camera::depth_reach) reference units
+    /// in front of the `look_at` point and the same behind it, along the view
     /// direction. Geometry outside it is clipped.
     fn view_proj(&self) -> Matrix<4, 4> {
         let depth_reach = self.depth_reach();

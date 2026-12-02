@@ -60,6 +60,15 @@ explains why it is separate.
 - Any engine crate that needs math depends on it directly.
 - `sample` uses it through the facade, as `isomancy::math`.
 
+### The setup crate
+
+[`isomancy-setup`](https://github.com/isomancy-project/setup) defines the world
+space and the view settings. It is a separate project, so each game can change
+them: the game has its own copy, which replaces the default through Cargo's
+`[patch]`. `render` and the facade depend on it, and games use it as
+`isomancy::setup`. Its rules are in the
+[setup design](superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
+
 ## Dependency map
 
 Arrows mean **"depends on"**. The graph is a DAG - it must never contain a
@@ -77,6 +86,7 @@ graph TD
     subsys[subsys #40;assets, input, physics, persistence#41;]
     core[core]
     math[isomancy-math #40;separate project#41;]
+    setup[isomancy-setup #40;separate project#41;]
 
     sample --> isomancy
     isomancy --> app
@@ -84,10 +94,11 @@ graph TD
     isomancy --> subsys
     isomancy --> core
     isomancy --> math
+    isomancy --> setup
 
     renderer --> core
     renderer --> math
-    renderer --> subsys
+    renderer --> setup
     app --> renderer
     app --> subsys
     app --> core
@@ -109,8 +120,8 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 | ----- | --- | ----- | ------------------------ | ----------------- |
 | 0 - Foundation | `core/` | `isomancy-core` | *(nothing internal)* | none (`serde` for component derives later) |
 | 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
-| 2 - Rendering | `render/` | `isomancy-renderer` | `core`, `subsys` | `isomancy-math`, `wgpu`, `winit`, `pollster`, `bytemuck` |
-| - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math` |
+| 2 - Rendering | `render/` | `isomancy-renderer` | `core` | `isomancy-math`, `isomancy-setup`, `wgpu`, `winit`, `pollster`, `bytemuck` |
+| - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math`, `isomancy-setup` |
 | 3 - App runner | `app/` | `isomancy-app` | `core`, `subsys`, `render` | `winit` (owns the event loop and window) |
 | 4 - Composition root | `sample/` | `sample` | `isomancy` (facade) | - |
 
