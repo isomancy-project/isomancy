@@ -17,6 +17,7 @@ repository = "https://github.com/isomancy-project/isomancy"
 isomancy-core = { path = "core" }
 isomancy-subsys = { path = "subsys" }
 isomancy-renderer = { path = "render" }
+isomancy-app = { path = "app" }
 isomancy-math.workspace = true
 isomancy-setup.workspace = true
 
@@ -27,9 +28,10 @@ resolver = "2"
 #   core/     layer 0 - isomancy-core        (re-exported as `isomancy::core`)
 #   subsys/*  layer 1 - isomancy-subsys
 #   render/   layer 2 - isomancy-renderer
-#   sample/   layer 3 - the demo game (depends on `isomancy`; nothing depends on it)
+#   app/      layer 3 - isomancy-app (the facade depends on it)
+#   sample/   layer 4 - the demo game (depends on `isomancy`; nothing depends on it)
 #   cli/      isomancy-cli - the `isomancy` command (depends on no engine crate)
-members = ["core", "subsys", "render", "sample", "cli"]
+members = ["core", "subsys", "render", "app", "sample", "cli"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).

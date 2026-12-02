@@ -11,6 +11,8 @@
 //!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
 //! - [`render`] - layer 2: `wgpu` drawing - surface/device setup and sprites
 //!   today, the hex tilemap later (`isomancy-renderer`).
+//! - [`app`] - layer 3: the window and game loop, so a game only implements
+//!   `Game` (`isomancy-app`).
 //!
 //! `physics`, `input`, and the other subsystems re-export here as they are
 //! built (see `docs/architecture.md`).
@@ -39,3 +41,5 @@ pub use isomancy_core as core;
 pub use isomancy_subsys as subsys;
 
 pub use isomancy_renderer as render;
+
+pub use isomancy_app as app;
