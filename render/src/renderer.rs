@@ -36,7 +36,7 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 ///
 /// Owns the GPU core - surface, device, queue, swapchain config, depth buffer -
 /// and composes the per-object draw paths (today the `ScenePipeline`). Built
-/// from a window handle; driven per-frame by `sample` (see [`Renderer::render`]).
+/// from a window handle; driven per-frame by `app` (see [`Renderer::render`]).
 pub struct Renderer {
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,

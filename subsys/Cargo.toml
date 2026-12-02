@@ -9,7 +9,7 @@ description = "Isomancy engine, layer 1: subsystems (assets, …)."
 [dependencies]
 image.workspace = true
 # `input` translates winit keyboard events into engine-owned state; it names
-# winit's key/event types only, never opens a window (that stays in `sample`).
+# winit's key/event types only, never opens a window (that is `app`'s job).
 winit.workspace = true
 
 # `image` again as a dev-dependency so the integration tests can build PNG
