@@ -254,13 +254,13 @@ impl Camera {
         ]))
     }
 
-    /// The height of the view in grid units, measured on screen.
+    /// The height of the view in reference units, measured on screen.
     #[inline]
     fn range(&self) -> f32 {
         BASE_VIEW_HEIGHT * self.zoom
     }
 
-    /// How far the depth range reaches from the `look_at` point, in grid units.
+    /// How far the depth range reaches from the `look_at` point, in reference units.
     ///
     /// The visible ground needs `range / √2`; the rest, and [`DEPTH_MARGIN`],
     /// leave room for geometry above and below it.
