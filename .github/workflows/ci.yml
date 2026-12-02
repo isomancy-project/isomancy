@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older, still running checks.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the minimum Rust version from Cargo.toml
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "${version:?}" --profile minimal --component clippy,rustfmt
+          rustup default "$version"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo build --locked --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Runs both the unit tests and the doctests.
+      - run: cargo test --locked --workspace
+      - run: cargo doc --locked --workspace --no-deps
+      # The runner has no GPU, so the GPU tests use Mesa's software Vulkan
+      # driver (lavapipe).
+      - name: Install software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends mesa-vulkan-drivers
+      - run: cargo test --locked -p isomancy-renderer -- --ignored
+
+  # Creates a game with `isomancy new` against this engine and builds it.
+  new-project:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the minimum Rust version from Cargo.toml
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "${version:?}" --profile minimal --component clippy,rustfmt
+          rustup default "$version"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p isomancy-cli -- --ignored
+
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # The command is in `gitlint-core`; `gitlint` only adds dependencies.
+      - run: pipx install gitlint-core==0.19.1
+      - name: Lint the pull request's commit messages
+        run: gitlint --commits "$BASE..$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
