@@ -20,7 +20,7 @@
 //!
 //! ## Why the logic is split
 //!
-//! `winit`'s [`KeyEvent`](winit::event::KeyEvent) is `#[non_exhaustive]` and
+//! `winit`'s [`KeyEvent`] is `#[non_exhaustive]` and
 //! cannot be constructed in a test, so the `winit`-facing adapter is kept as
 //! thin as possible. The real logic lives in two pure, unit-testable pieces:
 //! [`map_keycode`] (a `KeyCode` → [`Key`] lookup) and [`InputState::apply`] (the
@@ -51,7 +51,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 ///
 /// This exists so game and renderer code can match on the handful of keys the
 /// engine actually cares about instead of `winit`'s large
-/// [`KeyCode`](winit::keyboard::KeyCode). Grow it as consumers need more keys.
+/// [`KeyCode`]. Grow it as consumers need more keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     /// Arrow up.
@@ -81,7 +81,7 @@ pub enum Key {
 ///
 /// Pure and total over its input, so it is directly unit-testable (`KeyCode`
 /// variants are constructible in tests, unlike a whole
-/// [`KeyEvent`](winit::event::KeyEvent)). Both the arrow cluster and `WASD` are
+/// [`KeyEvent`]). Both the arrow cluster and `WASD` are
 /// recognised, and the `=`/numpad-`+` keys fold to [`Key::Plus`] while `-`/
 /// numpad-`-` fold to [`Key::Minus`], mirroring the sample's zoom controls.
 pub fn map_keycode(code: KeyCode) -> Option<Key> {
@@ -136,7 +136,7 @@ impl InputState {
     /// A press marks the key held and, if it was not already held, records it as
     /// newly pressed this frame. A release simply clears the held state. This is
     /// the pure core of the module, split out from `winit` so it can be tested
-    /// without constructing a [`KeyEvent`](winit::event::KeyEvent).
+    /// without constructing a [`KeyEvent`].
     pub fn apply(&mut self, key: Key, pressed: bool) {
         if pressed {
             if self.held.insert(key) {
