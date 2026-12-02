@@ -35,7 +35,7 @@ use isomancy::subsys::input::{InputState, Key};
 /// Radius of the hexagonal map, in tiles from the center.
 const MAP_RADIUS: i32 = 6;
 
-/// How fast the player moves, in grid units per second.
+/// How fast the player moves, in world space units per second.
 const SPEED: f32 = 4.0;
 
 /// Per-frame zoom multiplier while `-` is held (`+` uses its reciprocal).
@@ -46,14 +46,14 @@ const ZOOM_STEP: f32 = 1.001;
 /// raised to the scroll amount so a fast flick zooms proportionally more.
 const ZOOM_PER_NOTCH: f32 = 0.95;
 
-/// How far the cursor must be from the player to aim, in grid units. Any closer,
-/// the direction would only be noise.
+/// How far the cursor must be from the player to aim, in world space units. Any
+/// closer, the direction would only be noise.
 const MIN_AIM_DISTANCE: f32 = 1e-3;
 
-/// The player's starting grid-space position (the map origin).
+/// The player's starting world-space position (the map origin).
 const PLAYER_START: WorldPoint = WorldPoint::ZERO;
 
-/// The NPC's grid-space position - a few tiles up/back (larger grid Y) so the
+/// The NPC's world-space position - a few tiles up/back (larger grid Y) so the
 /// raised central cluster sits between it and the viewer.
 const NPC_POS: WorldPoint = WorldPoint::new(0.0, 3.0, 0.0);
 
@@ -93,7 +93,7 @@ struct Demo {
     player: Entity,
     /// The aim marker entity, kept at the player and rotated toward the cursor.
     marker: Entity,
-    /// The player's continuous grid-space position (the source of truth; the
+    /// The player's continuous world-space position (the source of truth; the
     /// entity's `Point` is derived from it each frame).
     player_pos: WorldPoint,
 }
@@ -146,7 +146,7 @@ fn set_facing(context: &mut app::Context, entity: Entity, yaw: f32) {
 }
 
 impl Demo {
-    /// Integrate the held movement keys into the player's grid position.
+    /// Integrate the held movement keys into the player's position.
     fn apply_movement(&mut self, context: &app::Context, dt: f32) {
         let dir = movement_dir(&context.input);
         if dir != WorldVector::ZERO {
@@ -155,8 +155,8 @@ impl Demo {
         }
     }
 
-    /// Copy the player's grid position onto the player and marker `Point`s (the
-    /// marker rides along at the player's feet).
+    /// Copy the player's position onto the player and marker `Point`s (the marker
+    /// rides along at the player's feet).
     fn sync_actor_positions(&mut self, context: &mut app::Context) {
         let player_pos = self.player_pos;
         if let Some(pos) = context.world.get_mut::<WorldPoint>(self.player) {
@@ -195,7 +195,7 @@ fn aim_yaw(player: &WorldPoint, point: WorldPoint, ray: WorldVector) -> Option<f
     (ground_offset.length() > MIN_AIM_DISTANCE).then(|| ground_offset.to_angle())
 }
 
-/// The unit grid-space direction implied by the held movement keys: W/Up is
+/// The world-space direction implied by the held movement keys: W/Up is
 /// `+y`, S/Down is `-y`, D/Right is `+x`, A/Left is `-x`. Zero when idle or when
 /// opposing keys cancel; callers normalize a nonzero result.
 fn movement_dir(input: &InputState) -> WorldVector {
