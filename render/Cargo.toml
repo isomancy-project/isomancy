@@ -4,14 +4,14 @@ version.workspace = true
 edition.workspace = true
 description = "Isomancy engine, layer 2: the wgpu renderer (surface, sprites, tilemap)."
 
-# Layer 2 may depend on `core` (ECS), `isomancy-math` and the layer-1 subsystems
-# (`assets::Image` - the CPU pixels it uploads). Never on `sample` or the facade.
+# Layer 2 may depend on `core` (ECS), `isomancy-math`, `isomancy-setup` and the
+# layer-1 subsystems. Never on `app`, a game or the facade.
 [dependencies]
 isomancy-core = { path = "../core" }
 isomancy-math.workspace = true
 isomancy-setup.workspace = true
 wgpu.workspace = true
-# The `Window` type the surface is built from; `sample` owns the event loop.
+# The `Window` type the surface is built from; `app` owns the event loop.
 winit.workspace = true
 # Block on wgpu's async init so the public API is synchronous.
 pollster.workspace = true
