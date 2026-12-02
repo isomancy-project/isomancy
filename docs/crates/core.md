@@ -32,13 +32,13 @@ types come from
 ## Explicitly NOT `core`'s job
 
 - **No rendering** - no `wgpu`, no window, no draw calls. (→ `render`)
-- **No windowing or input** - no `winit`. (→ `input` / `sample`)
+- **No windowing or input** - no `winit`. (→ `input` / `app`)
 - **No file or asset IO.** (→ `assets` / `persistence`)
 - **No game rules** - no `Essence`, tiles, health, missions, or any specific
   game's components. `core` defines the *machinery* for components, not the
   game's components. Those live in `sample`.
 - **No owning the game loop** - `core` provides timing *helpers*; the loop lives
-  in `sample` (see architecture rule 5).
+  in `app` (see architecture rule 5).
 
 ## Public API surface (sketch - will evolve)
 
@@ -75,7 +75,7 @@ types come from
   `max_accumulated` to bound the "spiral of death"); `step() -> Option<Duration>`
   drains one fixed step at a time; `alpha()` gives the leftover fraction in
   `[0, 1)` for render interpolation.
-- Used together (`sample` owns the loop): accumulate the `Clock` delta, drain
+- Used together (`app` owns the loop): accumulate the `Clock` delta, drain
   `step()`s into fixed physics/logic updates, render with `alpha()`.
 - `Timer` / `TimerMode` - a **poll-based** countdown (`once` / `repeating`).
   `tick(dt)` advances (drive with the fixed `dt`); read `just_finished()` /
@@ -121,4 +121,4 @@ types come from
   `Clock` is the variable source (render/UI move by the real frame delta);
   `FixedTimestep` accumulates that delta and drains fixed steps for
   physics/game-logic determinism, with `alpha()` for render interpolation. The
-  loop (in `sample`) combines them; `time` stays a helper, not a loop.
+  loop (in `app`) combines them; `time` stays a helper, not a loop.

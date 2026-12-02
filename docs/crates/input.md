@@ -63,7 +63,7 @@ after reading) ages out the "just pressed" set so it means *newly pressed this
 frame*, and resets the scroll accumulator so `scroll` means *scrolled this
 frame*.
 
-The mouse rides the same `winit`→state boundary and stays just as thin: `sample`
+The mouse rides the same `winit`→state boundary and stays just as thin: `app`
 forwards `winit`'s `CursorMoved` to `set_cursor(x, y)` and `MouseWheel` to
 `add_scroll(delta)`. `cursor` reads back the last position (or `None` until the
 mouse has moved) and `scroll` the per-frame total - both plain state, no math
@@ -76,7 +76,7 @@ types.
   `sample` (which un-projects the cursor through the `Camera` and scales scroll
   into zoom).
 - **No windowing or event loop** - it consumes `winit` *events* handed to it;
-  `sample` owns the loop and the `Window` (architecture rule 5).
+  `app` owns the loop and the `Window` (architecture rule 5).
 - **No game rules** - it reports device state, not what the game does with it.
 
 ## Public API surface (sketch - will evolve)
