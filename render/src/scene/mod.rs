@@ -50,7 +50,7 @@ const INITIAL_INSTANCES: u32 = 256;
 
 /// Which procedural mesh an entity draws as.
 ///
-/// Each variant maps to one procedural mesh (see [`crate::mesh`]).
+/// Each variant maps to one procedural mesh (see the `mesh` module).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeKind {
     /// A hexagonal prism - the ground/terrain tile.

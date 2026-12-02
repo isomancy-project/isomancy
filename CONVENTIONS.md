@@ -92,3 +92,6 @@ period, body wrapped at 72. Keep each commit one logical change.
 
 The last row is not machine-checked by default (though some clippy lints, e.g.
 `too_many_lines`, can help) - it is on the author and reviewer to uphold.
+
+CI runs the automatic checks on every pull request and on `master`; see
+[.github/workflows/ci.yml](.github/workflows/ci.yml).
