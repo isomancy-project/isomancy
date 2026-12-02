@@ -24,12 +24,14 @@
 //! Everything reaches the engine through the `isomancy` facade; nothing here
 //! names `wgpu` - the renderer keeps GPU types behind its own API.
 
-use std::f32::consts::FRAC_PI_4;
 use std::sync::Arc;
 
 use isomancy::core::ecs::{Entity, World};
 use isomancy::core::time::Clock;
-use isomancy::math::{ConstZero, HexSpace2D, Vector};
+use isomancy::math::{
+    consts::{FRAC_PI_4, FRAC_PI_6},
+    ConstZero, HexSpace2D, Vector,
+};
 use isomancy::render::{
     surface_height, Camera, Facing, Renderer, RendererError, Shape, ShapeKind, Visibility,
     WorldPoint, WorldVector,
@@ -87,8 +89,8 @@ const CYLINDER_COLOR: [f32; 4] = [0.30, 0.60, 0.85, 1.0];
 /// The demo sphere's color: a soft violet.
 const SPHERE_COLOR: [f32; 4] = [0.60, 0.30, 0.80, 1.0];
 
-/// The house's yaw, so its gable ridge faces the viewer at a pleasant angle.
-const HOUSE_YAW: f32 = std::f32::consts::FRAC_PI_4;
+/// The house's yaw, so it faces the viewer at a pleasant angle.
+const HOUSE_YAW: f32 = FRAC_PI_6;
 
 fn main() {
     let event_loop = EventLoop::new().expect("create the winit event loop");
@@ -319,10 +321,10 @@ fn movement_dir(input: &InputState) -> WorldVector {
         dir -= WorldVector::new(1.0, 2.0, 0.0);
     }
     if input.is_held(Key::D) || input.is_held(Key::Right) {
-        dir += WorldVector::new(2.0, 0.0, 0.0);
+        dir += WorldVector::new(1.0, 0.0, 0.0);
     }
     if input.is_held(Key::A) || input.is_held(Key::Left) {
-        dir -= WorldVector::new(2.0, 0.0, 0.0);
+        dir -= WorldVector::new(1.0, 0.0, 0.0);
     }
     dir
 }
