@@ -1,7 +1,8 @@
-//! The `isomancy` command line tool. It creates Isomancy projects.
+//! The `isomancy` command line tool. It creates and checks Isomancy games.
 //!
 //! Run `isomancy --help` for the available commands.
 
+mod doctor;
 mod new;
 mod project;
 
@@ -10,7 +11,7 @@ use std::{env, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
 #[command(name = "isomancy")]
-#[command(about = "Creates Isomancy projects")]
+#[command(about = "Creates and checks Isomancy games")]
 #[command(version)]
 struct Cli {
     #[command(subcommand)]
@@ -27,6 +28,8 @@ enum Commands {
         #[arg(long, short)]
         engine_path: Option<PathBuf>,
     },
+    /// Checks the game in the current directory, and the tools it needs
+    Doctor,
 }
 
 fn main() -> ExitCode {
@@ -39,6 +42,7 @@ fn main() -> ExitCode {
     });
     let result = cwd.and_then(|dir| match cli.command {
         Commands::New { name, engine_path } => new::run(&dir, &name, engine_path.as_deref()),
+        Commands::Doctor => doctor::run(&dir),
     });
     match result {
         Ok(()) => ExitCode::SUCCESS,
