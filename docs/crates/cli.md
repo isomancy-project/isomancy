@@ -6,17 +6,21 @@
 > change as the tool is built.
 
 **Layout.** `cli` is the crate `isomancy-cli` (at `cli/`). It builds the binary
-`isomancy`, in one file, `cli/src/main.rs`. It is a tool, not a layer; the
-dependency rule is in
+`isomancy`. `main.rs` parses the command line, and each command has its own
+module: `new/` and `doctor/`. `project/` reads a project's Cargo metadata for
+both. It is a tool, not a layer; the dependency rule is in
 [architecture.md](../architecture.md#the-command-line-tool).
 
 ## Responsibility (the one job)
 
-`cli` creates Isomancy projects. Today it has one command, `isomancy new <name>`.
-It makes a game that depends on the engine and has its own copy of
-`isomancy-setup`, so the game can change the setup. The steps, the engine
-source and the checks are in the
-[setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
+`cli` creates and checks Isomancy games. It has two commands:
+
+- `isomancy new <name>` makes a game that depends on the engine and has its own
+  copy of `isomancy-setup`, so the game can change the setup. The steps, the
+  engine source and the checks are in the
+  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
+- `isomancy doctor` checks a game and the tools it needs. The checks are in the
+  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-doctor).
 
 Templates for `Cargo.toml` and `src/main.rs` are in `cli/src/templates/`.
 
@@ -25,18 +29,18 @@ Templates for `Cargo.toml` and `src/main.rs` are in `cli/src/templates/`.
 - `clap` - command line parsing.
 - `cargo_metadata` - reads `cargo metadata`, to find the setup and the engine.
 - `cargo` and `git` are run as programs: `cargo init`, and `git ls-remote` to
-  check that the release tag exists.
+  check that the release tag exists. `doctor` runs `rustc --version`.
 - `tempfile` - dev only, for the tests.
 
 ## Explicitly NOT `cli`'s job
 
 - **No engine code.** It can be built and released alone.
 - **No game rules.** The template game is only a starting point.
-- **No other commands yet.** `doctor` and `update` are in the setup design, but
-  they do not exist. Add them, and update this charter, when they are built.
+- **No other commands yet.** `update` is in the setup design, but it does not
+  exist. Add it, and update this charter, when it is built.
 
 ## Testing
 
-Unit tests are in `cli/src/tests.rs`. They use temporary directories and a fake
-engine, and run offline. One ignored test builds a whole project with the real
-engine, and needs `isomancy::app` (see the setup design).
+Each module has its tests in its own `tests.rs`. They use temporary
+directories and a fake engine, and run offline. Two ignored tests create a game
+with the real engine: one builds it, the other runs `doctor` on it.

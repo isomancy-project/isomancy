@@ -253,7 +253,8 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R40 (Should) - `isomancy doctor` shall check the Rust installation, and
   whether the project uses only one copy each of `isomancy-math` and
   `isomancy-setup`. It shall report if the CLI and project use different engine
-  versions, but not treat this as a problem. Once meshes can be converted, it
+  versions. Only a CLI older than the project's engine is a problem, because it
+  may not know how that engine sets up a game. Once meshes can be converted, it
   shall also report outdated ones (R39).
 - R41 (Should) - `isomancy new --engine-path <path>` shall create a project that
   uses a local copy of the engine.

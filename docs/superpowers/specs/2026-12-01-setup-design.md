@@ -205,16 +205,17 @@ command exits with status 1 if a check fails.
 
 | Check | Result if not met |
 | ----- | ----------------- |
-| `cargo` and `rustc` work, and `rustc` has at least the minimum version | Failure |
-| The CLI and project use the same engine version | Only reports both versions. A game may stay on an older engine, for example after a breaking change |
+| `cargo` can read the project, `rustc` works, and `rustc` has at least the engine's `rust-version` | Failure |
+| The CLI is at least the project's engine version | Failure if the CLI is older, because it may not know how that engine sets up a game. A newer CLI only reports both versions: a game may stay on an older engine, for example after a breaking change |
 | There is only one `isomancy-math` | Failure |
 | There is only one `isomancy-setup`, and it is the one in the project | Failure |
 
 The last check also finds a `[patch]` with the wrong URL. Cargo can still build
 the project in that case, but the engine would use the default world space.
 
-The last three checks need a project that uses the engine. In any other
-directory, the command only checks Rust and says that it skipped the others.
+All checks need a game: a project that depends on the engine and is not the
+engine itself. In any other directory, the command fails and says how to create
+a game.
 
 ### `isomancy update [version]`
 
