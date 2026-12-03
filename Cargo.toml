@@ -4,6 +4,7 @@ description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella f
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 
 [workspace.package]
 version = "0.1.0"
