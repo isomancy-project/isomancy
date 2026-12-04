@@ -5,6 +5,8 @@
 mod doctor;
 mod new;
 mod project;
+mod release;
+mod update;
 
 use clap::{Parser, Subcommand};
 use std::{env, path::PathBuf, process::ExitCode};
@@ -30,6 +32,11 @@ enum Commands {
     },
     /// Checks the game in the current directory, and the tools it needs
     Doctor,
+    /// Replaces this tool with the given release, or the newest one
+    Update {
+        /// The version to update to, latest by default
+        version: Option<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -43,6 +50,7 @@ fn main() -> ExitCode {
     let result = cwd.and_then(|dir| match cli.command {
         Commands::New { name, engine_path } => new::run(&dir, &name, engine_path.as_deref()),
         Commands::Doctor => doctor::run(&dir),
+        Commands::Update { version } => update::run(version),
     });
     match result {
         Ok(()) => ExitCode::SUCCESS,

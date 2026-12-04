@@ -7,13 +7,15 @@
 
 **Layout.** `cli` is the crate `isomancy-cli` (at `cli/`). It builds the binary
 `isomancy`. `main.rs` parses the command line, and each command has its own
-module: `new/` and `doctor/`. `project/` reads a project's Cargo metadata for
-both. It is a tool, not a layer; the dependency rule is in
+module: `new/`, `doctor/` and `update/`. `project/` reads a project's Cargo
+metadata for `new` and `doctor`, and `release/` reads the engine's release tags
+for `update`. It is a tool, not a layer; the dependency rule is in
 [architecture.md](../architecture.md#the-command-line-tool).
 
 ## Responsibility (the one job)
 
-`cli` creates and checks Isomancy games. It has two commands:
+`cli` creates and checks Isomancy games, and updates itself. It has three
+commands:
 
 - `isomancy new <name>` makes a game that depends on the engine and has its own
   copy of `isomancy-setup`, so the game can change the setup. The steps, the
@@ -21,6 +23,9 @@ both. It is a tool, not a layer; the dependency rule is in
   [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
 - `isomancy doctor` checks a game and the tools it needs. The checks are in the
   [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-doctor).
+- `isomancy update [version]` replaces the installed `isomancy` with a release
+  of the engine. It never changes a game. How it picks the release is in the
+  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-update-version).
 
 Templates for `Cargo.toml` and `src/main.rs` are in `cli/src/templates/`.
 
@@ -28,16 +33,18 @@ Templates for `Cargo.toml` and `src/main.rs` are in `cli/src/templates/`.
 
 - `clap` - command line parsing.
 - `cargo_metadata` - reads `cargo metadata`, to find the setup and the engine.
-- `cargo` and `git` are run as programs: `cargo init`, and `git ls-remote` to
-  check that the release tag exists. `doctor` runs `rustc --version`.
+- `cargo` and `git` are run as programs: `cargo init` and `cargo install`, and
+  `git ls-remote` to read the engine's release tags. `doctor` runs
+  `rustc --version`.
 - `tempfile` - dev only, for the tests.
 
 ## Explicitly NOT `cli`'s job
 
 - **No engine code.** It can be built and released alone.
 - **No game rules.** The template game is only a starting point.
-- **No other commands yet.** `update` is in the setup design, but it does not
-  exist. Add it, and update this charter, when it is built.
+- **No changes to games after `new`.** `doctor` only reads a game, and
+  `update` only replaces the tool. A game changes its engine version in its own
+  `Cargo.toml`.
 
 ## Testing
 
