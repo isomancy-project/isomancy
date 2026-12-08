@@ -1,6 +1,6 @@
 //! # Isomancy
 //!
-//! A small 2D **isometric**, hex-grid game engine built on `wgpu` + `winit` -
+//! A small 2.5D **isometric**, hex-grid game engine built on `wgpu` + `winit` -
 //! and the umbrella facade over its layered crates. Depend on this one crate
 //! and reach each engine layer by name:
 //!
@@ -10,15 +10,15 @@
 //! - [`math`] - vectors, matrices and transforms with compile-time checked
 //!   spaces (`isomancy-math`, a separate project).
 //! - [`core`] - layer 0: ECS and timing (`isomancy-core`).
-//! - [`subsys`] - layer 1: engine subsystems; today `assets` (sprite decoding),
-//!   later `input`, `physics`, `persistence` (`isomancy-subsys`).
-//! - [`render`] - layer 2: `wgpu` drawing - surface/device setup and sprites
-//!   today, the hex tilemap later (`isomancy-renderer`).
+//! - [`subsys`] - layer 1: engine subsystems; today `assets` (image decoding)
+//!   and `input`, later `physics` and `persistence` (`isomancy-subsys`).
+//! - [`render`] - layer 2: `wgpu` drawing - flat-shaded 3D meshes seen through
+//!   a pan/zoom isometric camera (`isomancy-renderer`).
 //! - [`app`] - layer 3: the window and game loop, so a game only implements
 //!   `Game` (`isomancy-app`).
 //!
-//! `physics`, `input`, and the other subsystems re-export here as they are
-//! built (see `docs/architecture.md`).
+//! New subsystems appear under [`subsys`] as they are built (see
+//! `docs/architecture.md`).
 //!
 //! ```
 //! use isomancy::math::{HexSpace3D, Vector};
