@@ -87,7 +87,7 @@ game's own PRD when its project is created.
 ### In scope (v1)
 
 - **Project setup:** a setup script, a CLI and a crate with each project's
-  shared definitions (R22-R25, R38, R40-R42).
+  shared definitions (R22-R25, R38, R40-R44).
 - **Rendering:** meshes supplied by the project, sprites, text and a fixed
   isometric camera (R1-R3, R19-R21, R26-R33, R39).
 - **Core and math:** ECS, timing, game rules that run without a window, and
@@ -247,20 +247,24 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R25 (Must) - The README shall explain the setup steps and how `isomancy-setup`
   is built before the engine.
 - R38 (Must) - `isomancy --version` shall print the engine version the CLI
-  belongs to. `isomancy --help` shall list the available commands and options,
-  and print the setup instructions. These shall come from the same source as the
-  instructions in the README (R25).
+  belongs to. `isomancy --help` shall list the available commands and options.
 - R40 (Should) - `isomancy doctor` shall check the Rust installation, and
   whether the project uses only one copy each of `isomancy-math` and
   `isomancy-setup`. It shall report if the CLI and project use different engine
   versions. Only a CLI older than the project's engine is a problem, because it
   may not know how that engine sets up a game. Once meshes can be converted, it
   shall also report outdated ones (R39).
-- R41 (Should) - `isomancy new --engine-path <path>` shall create a project that
-  uses a local copy of the engine.
+- R41 (Should) - `isomancy new` and `isomancy init` with `--engine-path <path>`
+  shall create a project that uses a local copy of the engine.
 - R42 (Should) - `isomancy update [version]` shall replace the installed CLI
   with the given release, or with the newest one if no version is given. It
   shall not change any projects, so games can stay on an older engine.
+- R43 (Should) - `isomancy init` shall create the same project as
+  `isomancy new` in the current directory, named after that directory. It shall
+  keep the files that are already there, and shall not replace a project.
+- R44 (Should) - A new project shall have a README that explains how to run the
+  game and how it uses its own `isomancy-setup`. `isomancy init` shall keep an
+  existing README.
 
 ### Structure and quality
 
@@ -376,9 +380,9 @@ the order.
 3. **Hex tilemap** - replaced by 3D meshes in milestone 5.
 4. **Input and movement**
 5. **3D meshes** (R19)
-6. **Setup** - `setup.sh`, the CLI with `isomancy new`, and `isomancy-setup`
-   (R22-R25, R38, R40-R42). The v1 game's project is created, along with its
-   PRD.
+6. **Setup** - `setup.sh`, the CLI with `isomancy new` and `init`, and
+   `isomancy-setup` (R22-R25, R38, R40-R44). The v1 game's project is created,
+   along with its PRD.
 7. **Meshes** - project meshes, `isomancy convert`, and changes during play
    (R26-R27, R29-R33, R39, and the mesh check from R40).
 8. **Minefield** - a playable generated level without a village, using smooth

@@ -1,0 +1,20 @@
+# {{PROJECT_NAME}}
+
+A game made with the [Isomancy engine]({{ENGINE_REPOSITORY}}).
+
+## Run
+
+```bash
+cargo run
+```
+
+`isomancy doctor` checks the game and the tools it needs. How to install Rust
+and the `isomancy` command is explained in the engine's
+[README]({{ENGINE_REPOSITORY}}#setup).
+
+## Setup
+
+`setup/` holds this game's copy of `isomancy-setup`. It defines values that the
+engine is built with, such as the world space. The `[patch]` section in
+`Cargo.toml` makes the engine use this copy instead of its own, so the game can
+change these values without changing the engine.

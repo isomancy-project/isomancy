@@ -1,4 +1,4 @@
-//! Tests for `isomancy new`. Most need no network: they use a fake engine.
+//! Tests for `isomancy new` and `isomancy init`. Most need no network: they use a fake engine.
 
 use std::process::Command;
 
@@ -121,7 +121,7 @@ fn claiming_an_existing_directory_keeps_it() {
     fs::create_dir(&dir).unwrap();
     fs::write(dir.join("keep.txt"), "mine").unwrap();
 
-    let result = claim_project_dir(&dir, "game");
+    let result = claim_project_dir(&dir);
 
     assert_eq!(Some(already_exists(&dir)), result.err());
     assert_eq!(["keep.txt"], entries(&dir).as_slice());
@@ -178,8 +178,10 @@ fn control_characters_are_escaped() {
 fn setup_is_added_to_the_manifest() {
     let manifest = "[package]\nname = \"game\"\n\n[workspace]\n\n[dependencies]\n";
     let expected = "[package]\nname = \"game\"\n\n[workspace]\nmembers = [\"setup\"]\n\n\
-        [dependencies]\n\n[patch.\"https://example.com/setup\"]\n\
-        isomancy-setup = { path = \"setup\" }\n";
+        [dependencies]\n\n\
+        # The engine is built with this game's copy of isomancy-setup in setup/, instead of\n\
+        # its own. Change the values there to set up the engine for this game.\n\
+        [patch.\"https://example.com/setup\"]\nisomancy-setup = { path = \"setup\" }\n";
     assert_eq!(
         expected,
         patch_manifest(manifest, "https://example.com/setup")
@@ -280,6 +282,172 @@ fn the_engine_path_must_contain_the_engine() {
 }
 
 #[test]
+fn the_readme_names_the_game_and_explains_the_setup() {
+    let readme = readme_contents("game");
+    assert!(readme.starts_with("# game\n"), "{readme}");
+    assert!(readme.contains(env!("CARGO_PKG_REPOSITORY")), "{readme}");
+    for text in ["cargo run", "isomancy doctor", "setup/", "[patch]"] {
+        assert!(readme.contains(text), "the README does not mention {text}");
+    }
+    assert!(!readme.contains("{{"), "{readme}");
+}
+
+#[test]
+fn init_names_the_game_after_the_directory() {
+    let temp = temp_dir();
+    let engine = temp.path().join("engine");
+    let dir = temp.path().join("isomancy-game");
+    fake_engine(&engine);
+    fs::create_dir(&dir).unwrap();
+
+    let err = init(&dir, Some(&engine)).unwrap_err();
+
+    assert_eq!(
+        "the game is named after its directory: 'isomancy-game' is reserved for the engine; \
+         use a name that does not start with 'isomancy'",
+        err
+    );
+    assert_eq!(Vec::<String>::new(), entries(&dir));
+}
+
+#[test]
+fn init_does_not_replace_a_project() {
+    for entry in PROJECT_ENTRIES {
+        let temp = temp_dir();
+        let engine = temp.path().join("engine");
+        let dir = temp.path().join("game");
+        fake_engine(&engine);
+        fs::create_dir(&dir).unwrap();
+        if entry == "src" || entry == "setup" {
+            fs::create_dir(dir.join(entry)).unwrap();
+        } else {
+            fs::write(dir.join(entry), "mine").unwrap();
+        }
+
+        let err = init(&dir, Some(&engine)).unwrap_err();
+
+        assert!(
+            err.contains(&format!("/game/{entry}' already exists; ")),
+            "{err}"
+        );
+        assert_eq!([entry], entries(&dir).as_slice());
+    }
+}
+
+#[test]
+fn init_does_not_create_games_inside_other_projects() {
+    let temp = temp_dir();
+    let engine = temp.path().join("engine");
+    let dir = temp.path().join("outer/game");
+    fake_engine(&engine);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(temp.path().join("outer/Cargo.toml"), "[workspace]\n").unwrap();
+
+    let err = init(&dir, Some(&engine)).unwrap_err();
+
+    assert!(
+        err.starts_with("cannot create a game inside another Cargo project"),
+        "{err}"
+    );
+    assert_eq!(Vec::<String>::new(), entries(&dir));
+}
+
+#[test]
+fn a_failed_init_deletes_only_what_it_created() {
+    let temp = temp_dir();
+    let engine = temp.path().join("engine");
+    let dir = temp.path().join("game");
+    fake_engine(&engine);
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("LICENSE"), "mine").unwrap();
+    fs::write(dir.join("README.md"), "my readme").unwrap();
+    fs::write(dir.join(".gitignore"), "*.log\n").unwrap();
+
+    let err = init(&dir, Some(&engine)).unwrap_err();
+
+    assert_eq!(
+        "no dependency to 'isomancy-setup' found; \
+         use an engine version or path that has exactly one",
+        err
+    );
+    assert_eq!(
+        [".gitignore", "LICENSE", "README.md"],
+        entries(&dir).as_slice()
+    );
+    assert_eq!(
+        "*.log\n",
+        fs::read_to_string(dir.join(".gitignore")).unwrap()
+    );
+    assert_eq!("mine", fs::read_to_string(dir.join("LICENSE")).unwrap());
+    assert_eq!(
+        "my readme",
+        fs::read_to_string(dir.join("README.md")).unwrap()
+    );
+}
+
+#[test]
+fn init_does_not_write_through_symlinks() {
+    let temp = temp_dir();
+    let engine = temp.path().join("engine");
+    let dir = temp.path().join("game");
+    let target = temp.path().join("elsewhere.md");
+    fake_engine(&engine);
+    fs::create_dir(&dir).unwrap();
+    std::os::unix::fs::symlink(&target, dir.join("README.md")).unwrap();
+
+    init(&dir, Some(&engine)).unwrap_err();
+
+    assert!(!target.exists(), "the README was written through the link");
+    assert_eq!(target, fs::read_link(dir.join("README.md")).unwrap());
+}
+
+#[test]
+fn init_says_to_rename_the_directory() {
+    let temp = temp_dir();
+    let engine = temp.path().join("engine");
+    let dir = temp.path().join("My Game");
+    fake_engine(&engine);
+    fs::create_dir(&dir).unwrap();
+
+    let err = init(&dir, Some(&engine)).unwrap_err();
+
+    assert!(err.starts_with("cannot create 'My Game': error: "), "{err}");
+    assert!(
+        err.ends_with("Fix the problem that Cargo reports, for example by renaming the directory."),
+        "{err}"
+    );
+    assert_eq!(Vec::<String>::new(), entries(&dir));
+}
+
+#[test]
+fn init_needs_a_directory_with_a_name() {
+    assert_eq!(
+        Err("the directory has no name; run 'isomancy init' in a directory that has one".into()),
+        init(Path::new("/"), None)
+    );
+}
+
+#[test]
+#[ignore = "reads all engine dependencies"]
+fn init_keeps_existing_files() {
+    let temp = temp_dir();
+    let dir = temp.path().join("game");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("README.md"), "my readme").unwrap();
+    fs::write(dir.join("LICENSE"), "mine").unwrap();
+
+    init(&dir, Some(&Path::new(ENGINE_DIR).canonicalize().unwrap())).unwrap();
+
+    assert_eq!(
+        "my readme",
+        fs::read_to_string(dir.join("README.md")).unwrap()
+    );
+    assert_eq!("mine", fs::read_to_string(dir.join("LICENSE")).unwrap());
+    assert!(dir.join("setup/src/lib.rs").is_file());
+    assert!(uses_own_setup(&load(&dir).unwrap()));
+}
+
+#[test]
 #[ignore = "builds the whole engine"]
 fn a_new_project_uses_its_own_setup() {
     let temp = temp_dir();
@@ -293,6 +461,10 @@ fn a_new_project_uses_its_own_setup() {
     run(parent, "game", Some(Path::new("engine-link"))).unwrap();
 
     let project = parent.join("game");
+    assert_eq!(
+        readme_contents("game"),
+        fs::read_to_string(project.join("README.md")).unwrap()
+    );
     assert_eq!(
         [
             "Cargo.toml",

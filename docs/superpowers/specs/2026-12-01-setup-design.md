@@ -141,16 +141,17 @@ with a status other than 0.
    and creates a Git repository if the project is not already in one. The CLI
    creates the directory itself, so that it only ever deletes a directory that
    it created, even if one appears while the engine is being checked.
-3. Replace `Cargo.toml` and `src/main.rs` using the templates. At this point,
-   `Cargo.toml` has an empty `[workspace]` and the engine dependency, but no
-   `members` or `[patch]`.
+3. Replace `Cargo.toml` and `src/main.rs`, and write `README.md`, using the
+   templates. At this point, `Cargo.toml` has an empty `[workspace]` and the
+   engine dependency, but no `members` or `[patch]`.
 4. Run `cargo metadata --format-version 1` in the project. There must be exactly
    one `isomancy-setup`, and it must come from Git. Its `manifest_path` shows
    where its files are, and its `source` contains the URL for `[patch]`. The CLI
    therefore does not store the URL or tag of the `setup` repository.
 5. Copy `src/`, `Cargo.toml`, `clippy.toml`, `LICENSE-MIT` and `LICENSE-APACHE`
    to `setup/` in the project. Do not copy anything else, especially `.git`.
-6. Add `members = ["setup"]` and the `[patch]` section to `Cargo.toml`.
+6. Add `members = ["setup"]` and the `[patch]` section to `Cargo.toml`. A
+   comment above `[patch]` says that it makes the engine use the game's copy.
 7. Run `cargo metadata` again. Check that the only `isomancy-setup` is the one
    in the project. This also updates `Cargo.lock`.
 8. Print the next steps: enter the directory and use `cargo run`.
@@ -168,9 +169,11 @@ It never deletes a directory that already existed.
   `Cargo.toml`, it is stored relative to the new project. The project and engine
   can then be moved together.
 
-**Templates:** there are only two, in `cli/src/templates/`:
-`Cargo.toml.template` and `src/main.rs.template`. `lib.rs.template` is removed.
-The template for `main.rs` opens a window with one sphere:
+**Templates:** there are three, in `cli/src/templates/`: `Cargo.toml.template`,
+`src/main.rs.template` and `README.md.template`. `lib.rs.template` is removed.
+The README says how to run the game and check it with `isomancy doctor`, and
+explains `setup/` and `[patch]`. It links to the engine's README for installing
+Rust and the CLI. The template for `main.rs` opens a window with one sphere:
 
 ```rust
 //! The game's entry point.
@@ -197,6 +200,24 @@ fn main() -> Result<(), AppError> {
     run::<MyGame>("{{PROJECT_NAME}}")
 }
 ```
+
+### `isomancy init [--engine-path <path>]`
+
+Creates the same project as `isomancy new`, but in the current directory, like
+`cargo init`. This suits a repository that was created on GitHub and cloned.
+The differences are:
+
+- The game is named after the directory, which must pass the same name checks.
+- It stops if the directory already has `Cargo.toml`, `Cargo.lock`, `src/` or
+  `setup/`. Other files, such as `.git` and `LICENSE`, stay.
+- It keeps an existing `README.md` instead of writing its own.
+- The engine path is relative to the current directory, which is also the
+  project.
+- If a step fails, it deletes only what it created: the files and directories
+  above that did not exist before, `.gitignore` and `.git`. It writes back an
+  existing `.gitignore`, which `cargo init` changes. It never deletes the
+  directory itself, and treats a symlink as an existing file, so it neither
+  writes through nor deletes one.
 
 ### `isomancy doctor`
 
@@ -241,13 +262,12 @@ conflicts with clap's own `help` command and makes the CLI panic in debug
 builds.
 
 - `--version` prints the CLI's version, which is also the engine's version.
-- `--help` also prints the "Setup" section of the [README](../../../README.md).
-  The README is included when the CLI is built, so the instructions exist only
-  once. `-h` prints the short help without them.
+- `--help` lists the commands and options. It does not repeat the README's
+  setup steps: anyone who can run `isomancy` has already done them.
 
 ## `setup.sh` and the README
 
-`setup.sh` is in the root of the engine's repository, and can be run from any
+`setup.sh` is in the engine's `scripts/` directory, and can be run from any
 directory. It:
 
 1. checks that `cargo` is available, and links to <https://rustup.rs> if not. It
@@ -291,16 +311,17 @@ switches to a Git tag.
   `new` and `update`. They also cover converting scroll input. The window itself
   is tested by running the demo.
 - **CLI:** unit tests cover names, engine paths, filling in templates, reading
-  `cargo metadata` output, the `doctor` checks, choosing the version for
-  `update` and finding the README section. Another test calls clap's
-  `debug_assert`, which finds conflicting commands.
+  `cargo metadata` output, the `doctor` checks and choosing the version for
+  `update`. Another test calls clap's `debug_assert`, which finds conflicting
+  commands.
 - **A complete project:** an ignored test creates a project in a temporary
   directory using the local engine. It checks that the project uses its own
   changed `BASE_VIEW_HEIGHT`, passes `cargo fmt --check` and has no Clippy
   warnings. It is ignored by default because it builds the whole engine.
 - **Failures:** tests check that an existing directory is not changed, that a
   failed `new` leaves no directory behind, and that running it in a workspace
-  does not change that workspace.
+  does not change that workspace. A failed `init` leaves only the files that
+  were there before, and `init` does not replace a project.
 - **Before the release:** run `setup.sh`, then create and run a project with
   `--engine-path`. After publishing the engine's first version tag, `v0.1.0`,
   repeat this without `--engine-path`. Also run `isomancy update 0.1.0`, and
@@ -313,7 +334,8 @@ switches to a Git tag.
 2. Add `app`, with its charter, and use it in the engine's `sample`.
 3. Add `isomancy new`.
 4. Add `--version`, `--help`, `doctor` and `update`.
-5. Add `setup.sh` and update the README.
+5. Add `setup.sh`, `isomancy init` and the game's README, and update the
+   engine's README.
 6. Create the new `sample` project and write its PRD. After it is approved, move
    the demo code and remove the old crate.
 7. The author publishes `v0.1.0` and runs the last release check.

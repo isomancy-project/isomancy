@@ -11,6 +11,41 @@ Install [Rust](https://rustup.rs) with the `clippy` and `rustfmt` components.
 Cargo downloads
 [`isomancy-math`](https://github.com/isomancy-project/math) from GitHub.
 
+Install the `isomancy` command from this repository. The script works from any
+directory:
+
+```bash
+scripts/setup.sh
+```
+
+If another package already installed a command called `isomancy`, the script
+says how to uninstall it. If your shell cannot find `isomancy` afterwards, it
+says how to add Cargo's `bin` directory to `PATH`.
+
+Create a game, then run it:
+
+```bash
+isomancy new my-game                                 # the released engine
+isomancy new my-game --engine-path path/to/isomancy  # a local copy of it
+cd my-game
+cargo run
+```
+
+Without `--engine-path`, the game uses the engine release with the same version
+as `isomancy`. To make an existing directory a game, such as a cloned
+repository, run `isomancy init` in it instead. It keeps the files that are
+already there. Run `isomancy doctor` in a game to check it, and
+`isomancy --help` for the other commands.
+
+Each game has its own copy of
+[`isomancy-setup`](https://github.com/isomancy-project/setup) in `setup/`. It
+holds values that the engine is built with, such as the world space. Cargo
+builds `isomancy-setup` before the engine, and the `[patch]` section in the
+game's `Cargo.toml` makes the engine use the game's copy. A game can therefore
+change these values without changing the engine. The game's README says the
+same. The rules for them are in the
+[setup design](docs/superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
+
 ## Build and test
 
 ```bash
@@ -57,4 +92,4 @@ See [sample/src/main.rs](sample/src/main.rs) for its controls, and
 
 ## License
 
-MIT or Apache-2.0.
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
