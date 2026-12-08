@@ -361,6 +361,12 @@ These were tested with throwaway projects:
 - With the camera fix, all camera tests passed for the default hex grid, one
   twice as large, and an orthogonal grid. Some mesh tests still failed for the
   last two. This is left for milestone 7, when game meshes leave the engine.
+- The `v0.1.0` release was tested with a temporary `CARGO_INSTALL_ROOT`.
+  `setup.sh` installed the CLI. `isomancy new` created a project that uses the
+  engine's tag `v0.1.0`, and `isomancy doctor` passed. `isomancy update 0.1.0`
+  replaced the local build with the release. `isomancy update` then found no
+  newer release, and `isomancy update 9.9.9` failed without changing the
+  installed version.
 
 ## Publishing on crates.io later
 
