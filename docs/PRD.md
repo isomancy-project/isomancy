@@ -80,9 +80,9 @@ These games guide the design, but add no v1 requirements:
 In a hex-grid minefield, the player uncovers tiles by walking on them, with
 smooth movement and jumps. They also find a hidden village and bring
 collectibles to its NPCs. There are five small levels. Minefields are generated,
-while the villages and NPCs are made by hand. The rules are in the [v1
-design](superpowers/specs/2026-11-30-v1-design.md#game-rules), and move to the
-game's own PRD when its project is created.
+while the villages and NPCs are made by hand. The game is called Stepsweeper,
+and its rules are in its own
+[PRD](https://github.com/isomancy-project/sample/blob/master/docs/PRD.md#6-requirements).
 
 ### In scope (v1)
 
