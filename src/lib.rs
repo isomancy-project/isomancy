@@ -35,6 +35,8 @@
 //! not `renderer` → `isomancy`. The facade sits just below the games in
 //! the layering; routing an engine crate through it would form a dependency cycle.
 
+#![warn(missing_docs)]
+
 pub use isomancy_setup as setup;
 
 pub use isomancy_math as math;
