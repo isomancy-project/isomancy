@@ -12,8 +12,8 @@
 re-exports it as `isomancy::core` (workspace layout:
 [architecture.md](../architecture.md#the-workspace)). The ergonomic `core` name
 is free only as a re-exported *path segment* - a top-level crate literally named
-`core` would clash with the standard library. (Inside the crate's own integration
-tests it is named `isomancy_core`.) "Core" below refers to this layer.
+`core` would clash with the standard library. (Its doctests name it
+`isomancy_core`.) "Core" below refers to this layer.
 
 ## Responsibility (the one job)
 

@@ -53,8 +53,8 @@ point is "short and obvious", not a linter game.
   `src/<module>/mod.rs` and its tests in `src/<module>/tests.rs`, and end
   `mod.rs` with `#[cfg(test)] mod tests;`. Tests for the crate root go in
   `src/tests.rs`. Test behaviour and edge cases, not just the happy path. The
-  tests still in `core/tests/` and `subsys/tests/` have not been moved yet; put
-  new tests beside the code.
+  tests still in `subsys/tests/` have not been moved yet; put new tests beside
+  the code.
 
 ## Documentation & Markdown
 

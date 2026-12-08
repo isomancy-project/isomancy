@@ -402,3 +402,6 @@ impl Timer {
         self.times_finished_this_tick = 0;
     }
 }
+
+#[cfg(test)]
+mod tests;

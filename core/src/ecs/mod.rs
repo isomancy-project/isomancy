@@ -348,3 +348,6 @@ fn entry_mut<'a, T>(
     };
     Some((entity, component))
 }
+
+#[cfg(test)]
+mod tests;
