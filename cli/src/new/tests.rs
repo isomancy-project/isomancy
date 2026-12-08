@@ -178,8 +178,10 @@ fn control_characters_are_escaped() {
 fn setup_is_added_to_the_manifest() {
     let manifest = "[package]\nname = \"game\"\n\n[workspace]\n\n[dependencies]\n";
     let expected = "[package]\nname = \"game\"\n\n[workspace]\nmembers = [\"setup\"]\n\n\
-        [dependencies]\n\n[patch.\"https://example.com/setup\"]\n\
-        isomancy-setup = { path = \"setup\" }\n";
+        [dependencies]\n\n\
+        # The engine is built with this game's copy of isomancy-setup in setup/, instead of\n\
+        # its own. Change the values there to set up the engine for this game.\n\
+        [patch.\"https://example.com/setup\"]\nisomancy-setup = { path = \"setup\" }\n";
     assert_eq!(
         expected,
         patch_manifest(manifest, "https://example.com/setup")
@@ -280,6 +282,17 @@ fn the_engine_path_must_contain_the_engine() {
 }
 
 #[test]
+fn the_readme_names_the_game_and_explains_the_setup() {
+    let readme = readme_contents("game");
+    assert!(readme.starts_with("# game\n"), "{readme}");
+    assert!(readme.contains(env!("CARGO_PKG_REPOSITORY")), "{readme}");
+    for text in ["cargo run", "isomancy doctor", "setup/", "[patch]"] {
+        assert!(readme.contains(text), "the README does not mention {text}");
+    }
+    assert!(!readme.contains("{{"), "{readme}");
+}
+
+#[test]
 #[ignore = "builds the whole engine"]
 fn a_new_project_uses_its_own_setup() {
     let temp = temp_dir();
@@ -293,6 +306,10 @@ fn a_new_project_uses_its_own_setup() {
     run(parent, "game", Some(Path::new("engine-link"))).unwrap();
 
     let project = parent.join("game");
+    assert_eq!(
+        readme_contents("game"),
+        fs::read_to_string(project.join("README.md")).unwrap()
+    );
     assert_eq!(
         [
             "Cargo.toml",

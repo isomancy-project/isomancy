@@ -27,7 +27,8 @@ commands:
   of the engine. It never changes a game. How it picks the release is in the
   [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-update-version).
 
-Templates for `Cargo.toml` and `src/main.rs` are in `cli/src/templates/`.
+Templates for `Cargo.toml`, `src/main.rs` and `README.md` are in
+`cli/src/templates/`.
 
 ## Dependencies
 

@@ -2,8 +2,8 @@
 //!
 //! The project depends on the engine, from its release tag or from a local path. It also gets its
 //! own copy of the engine's `isomancy-setup` in `setup/`, which the manifest patches in, so the
-//! game can change its setup without forking the engine. If any step fails, the half-made
-//! project is deleted again.
+//! game can change its setup without forking the engine, and a README that explains this. If
+//! any step fails, the half-made project is deleted again.
 
 use std::{
     fs,
@@ -19,6 +19,8 @@ use crate::project::{find_package, load, uses_own_setup};
 const CARGO_TEMPLATE: &str = include_str!("../templates/Cargo.toml.template");
 /// The project's `src/main.rs`, with `{{PROJECT_NAME}}` to fill in.
 const MAIN_TEMPLATE: &str = include_str!("../templates/src/main.rs.template");
+/// The project's `README.md`, with `{{PROJECT_NAME}}` and `{{ENGINE_REPOSITORY}}` to fill in.
+const README_TEMPLATE: &str = include_str!("../templates/README.md.template");
 /// The files of the setup's root directory that the copy needs, next to `src/`.
 const SETUP_FILES: [&str; 4] = ["Cargo.toml", "clippy.toml", "LICENSE-MIT", "LICENSE-APACHE"];
 
@@ -80,6 +82,7 @@ pub fn run(parent: &Path, name: &str, engine_path: Option<&Path>) -> Result<(), 
     let main_contents = MAIN_TEMPLATE.replace("{{PROJECT_NAME}}", name);
     write_file(&project_dir.join("Cargo.toml"), &cargo_contents)?;
     write_file(&project_dir.join("src/main.rs"), &main_contents)?;
+    write_file(&project_dir.join("README.md"), &readme_contents(name))?;
     add_setup(&project_dir)?;
     cleanup.0 = None;
 
@@ -87,6 +90,13 @@ pub fn run(parent: &Path, name: &str, engine_path: Option<&Path>) -> Result<(), 
     println!("cd {name}");
     println!("cargo run");
     Ok(())
+}
+
+/// The project's README.
+fn readme_contents(name: &str) -> String {
+    README_TEMPLATE
+        .replace("{{PROJECT_NAME}}", name)
+        .replace("{{ENGINE_REPOSITORY}}", env!("CARGO_PKG_REPOSITORY"))
 }
 
 /// Whether `dir` or one of its parents has a `Cargo.toml`. A game created there would become
@@ -220,10 +230,16 @@ fn add_setup(project_dir: &Path) -> Result<(), String> {
 }
 
 /// `manifest` with `setup` as a workspace member, and with a patch that replaces the
-/// `isomancy-setup` from the Git repository `url` with the copy in `setup`.
+/// `isomancy-setup` from the Git repository `url` with the copy in `setup`. A comment
+/// explains the patch to the game's author.
 fn patch_manifest(manifest: &str, url: &str) -> String {
     let manifest = manifest.replacen("[workspace]", "[workspace]\nmembers = [\"setup\"]", 1);
-    format!("{manifest}\n[patch.\"{url}\"]\nisomancy-setup = {{ path = \"setup\" }}\n")
+    format!(
+        "{manifest}\n\
+         # The engine is built with this game's copy of isomancy-setup in setup/, instead of\n\
+         # its own. Change the values there to set up the engine for this game.\n\
+         [patch.\"{url}\"]\nisomancy-setup = {{ path = \"setup\" }}\n"
+    )
 }
 
 /// Copies the directory `from` to `to`, with all its contents. Creates `to` if needed.
