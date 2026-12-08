@@ -368,6 +368,12 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   design](superpowers/specs/2026-11-30-v1-design.md#mesh-conversion).
 - **Q9 - Should text and audio use libraries?** Decide for text in milestone 8
   and for audio in milestone 11. Owner: author.
+- **Q10 - Should the engine and the CLI be published on crates.io?** Then games
+  could use `cargo add isomancy`. Each release would then also publish every
+  engine crate, `isomancy-math` and `isomancy-setup`, and published versions
+  cannot be deleted. Until then, releases are Git tags. See [what it would
+  change](superpowers/specs/2026-12-01-setup-design.md#publishing-on-cratesio-later).
+  Decide when v1 is complete. Owner: author.
 
 ## 10. Milestones
 
