@@ -145,8 +145,9 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    reaching into each other by review, not by `cargo`.
 5. **`app` owns the loop.** The `app` crate owns the `winit` event loop,
    creates the window, feeds raw events to `input`, hands the window to
-   `render` for surface creation, and calls the game's `update` and `render`
-   each frame. The game does not run a loop; it implements `Game`.
+   `render` for surface creation, and each frame calls the game's `update`,
+   then has `render` draw the world. The game does not run a loop or draw; it
+   implements `Game`.
    `core` provides *timing helpers* (a clock / fixed-timestep accumulator), not
    the loop itself. See [A1](#open-questions-architecture-level).
 6. **Engine crates never depend on the `isomancy` facade.** The facade re-exports
