@@ -2,6 +2,8 @@
 name = "isomancy-core"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 description = "Isomancy engine, layer 0: ECS and timing."
 
 [lints]

@@ -2,7 +2,9 @@
 name = "isomancy-app"
 version.workspace = true
 edition.workspace = true
-description = "Isomancy engine, layer 3: app"
+rust-version.workspace = true
+repository.workspace = true
+description = "Isomancy engine, layer 3: the window and the game loop."
 
 [dependencies]
 isomancy-core = { path = "../core" }
