@@ -9,7 +9,7 @@
 
 **Layout.** `assets` is a module of the layer-1 crate `isomancy-subsys` (at
 `subsys/`, module `subsys/src/assets/`), re-exported by the facade as
-`isomancy::subsys::assets`; its integration tests name the crate
+`isomancy::subsys::assets`; its doctests name the crate
 `isomancy_subsys`. As a layer-1 subsystem it may depend on `core` and nothing
 else internal, and nothing sideways (layout and rules:
 [architecture.md](../architecture.md#the-workspace)).

@@ -1,12 +1,12 @@
-//! Integration tests for the `assets` subsystem's image loading.
+//! Tests for image loading.
 //!
-//! PNG fixtures are built with the `image` crate (a dev-dependency) and written
-//! to the OS temp dir, then read back through [`Image::load`] to exercise the
-//! real decode path end-to-end.
+//! PNG fixtures are built with the `image` crate and written to the OS temp
+//! dir, then read back through [`Image::load`] to exercise the real decode path
+//! end-to-end.
 
 use std::path::PathBuf;
 
-use isomancy_subsys::assets::{AssetError, Image};
+use super::{AssetError, Image};
 
 /// A temp path unique to this process + `name`, so parallel test binaries and
 /// reruns don't collide.

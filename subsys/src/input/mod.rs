@@ -215,3 +215,6 @@ impl InputState {
         self.scroll = 0.0;
     }
 }
+
+#[cfg(test)]
+mod tests;
