@@ -1,0 +1,15 @@
+# Settings for the documentation site, built by scripts/docs-site.sh.
+
+[book]
+title = "Isomancy"
+language = "en"
+# The script copies the pages to the book root, with the repository's layout,
+# so the edit links below lead to the real files. With an empty `src`, `{path}`
+# starts with `/`.
+src = ""
+
+[output.html]
+git-repository-url = "https://github.com/isomancy-project/isomancy"
+edit-url-template = "https://github.com/isomancy-project/isomancy/edit/master{path}"
+# The site is served from https://isomancy-project.github.io/isomancy/.
+site-url = "/isomancy/"

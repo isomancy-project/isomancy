@@ -34,6 +34,8 @@ The docs describe what is intended. The code may only implement part of it.
 - **Keep charters current.** Each is a short design note, not a PRD. Add one
   for each new crate or subsystem, and update it as its users' needs become
   clear.
+- **List each new page** in [docs/SUMMARY.md](docs/SUMMARY.md), the sidebar
+  of the documentation site.
 - **Change math in its own project.** Then update the tag in
   [Cargo.toml](Cargo.toml).
 
