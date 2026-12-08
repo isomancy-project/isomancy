@@ -30,7 +30,8 @@ point is "short and obvious", not a linter game.
 ## Naming
 
 - **Descriptive and intention-revealing.** A reader should infer purpose from
-  the name without chasing the definition. Prefer `remaining_cooldown` over `rc`.
+  the name without chasing the definition. Prefer `remaining_cooldown` over
+  `rc`.
 - **Standard Rust casing:** `snake_case` for functions/variables/modules,
   `UpperCamelCase` for types/traits, `SCREAMING_SNAKE_CASE` for consts/statics.
 - **Booleans read as predicates:** `is_alive`, `has_component`, `should_wrap`.

@@ -44,8 +44,8 @@ holds values that the engine is built with, such as the world space. Cargo
 builds `isomancy-setup` before the engine, and the `[patch]` section in the
 game's `Cargo.toml` makes the engine use the game's copy. A game can therefore
 change these values without changing the engine. The game's README says the
-same. The rules for them are in the
-[setup design](docs/superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
+same. The rules for them are in the [setup
+design](docs/superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
 
 ## Build and test
 

@@ -65,8 +65,8 @@ explains why it is separate.
 space and the view settings. It is a separate project, so each game can change
 them: the game has its own copy, which replaces the default through Cargo's
 `[patch]`. `render` and the facade depend on it, and games use it as
-`isomancy::setup`. Its rules are in the
-[setup design](superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
+`isomancy::setup`. Its rules are in the [setup
+design](superpowers/specs/2026-12-01-setup-design.md#the-default-setup-crate).
 
 ## Dependency map
 
@@ -150,9 +150,10 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
    implements `Game`.
    `core` provides *timing helpers* (a clock / fixed-timestep accumulator), not
    the loop itself. See [A1](#open-questions-architecture-level).
-6. **Engine crates never depend on the `isomancy` facade.** The facade re-exports
-   them for games and external consumers; an engine crate reaching *up* into it
-   would form a cycle. Engine crates use each other by package name directly.
+6. **Engine crates never depend on the `isomancy` facade.** The facade
+   re-exports them for games and external consumers; an engine crate reaching
+   *up* into it would form a cycle. Engine crates use each other by package name
+   directly.
 
 ## How a frame flows (v1)
 
@@ -184,8 +185,9 @@ per engine crate as each is built.
 ## Open questions (architecture-level)
 
 - **A1 - Reusable runner/app crate?** **Resolved:** yes, a small `app` crate.
-  See the [setup design](superpowers/specs/2026-12-01-setup-design.md#the-app-crate)
-  and its [charter](crates/app.md).
+  See the [setup
+  design](superpowers/specs/2026-12-01-setup-design.md#the-app-crate) and its
+  [charter](crates/app.md).
 - **A2 - Does `render` own the window/surface, or does the game?** **Resolved -
   `app` owns the `winit` event loop and `Window`; `render` owns the surface
   built from it.** The details (the `Arc<Window>` signature, the
