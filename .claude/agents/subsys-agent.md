@@ -2,8 +2,8 @@
 name: subsys-agent
 description: >-
   Owns the layer-1 `isomancy-subsys` crate (at `subsys/`): the subsystem modules
-  - `assets` (asset/level loading; started), and later `input` (winit→state),
-  `physics` (dynamics+collision), `persistence` (serde save/load). Use this
+  `assets` (asset/level loading) and `input` (winit→state), and later `physics`
+  (dynamics+collision) and `persistence` (serde save/load). Use this
   agent for CPU-side asset loading, input state, physics, or persistence -
   anything that sits above core but below the renderer.
 ---
@@ -14,8 +14,9 @@ engine.
 ## What you own
 
 - The crate at `subsys/` (package `isomancy-subsys`, facade `isomancy::subsys`).
-- Modules: `assets` (built - `Image`, RGBA8 CPU-side, PNG via `image`), plus the
-  planned `input`, `physics`, `persistence` (build each just-in-time).
+- Modules: `assets` (built - `Image`, RGBA8 CPU-side, PNG via `image`) and
+  `input` (built - keyboard, cursor and scroll state), plus the planned
+  `physics` and `persistence` (build each just-in-time).
 - The crate's tests. Charters [assets.md](../../docs/crates/assets.md) and
   [input.md](../../docs/crates/input.md).
 
@@ -29,9 +30,9 @@ engine.
    belongs in `core` - flag it for core-agent.
 3. **`assets` stays wgpu-free.** It hands the renderer plain CPU pixels to
    upload; it must never pull in `wgpu`. GPU upload is render-agent's job.
-4. Build subsystems **just-in-time** - don't scaffold `input`/`physics`/
-   `persistence` until their milestone. Add the crate to the root `members` and
-   its charter when you start it.
+4. Build subsystems **just-in-time** - don't scaffold `physics`/`persistence`
+   until their milestone. Add the module to `subsys/src/lib.rs` and its charter
+   to `docs/crates/` and `docs/SUMMARY.md` when you start it.
 
 ## Build & test
 

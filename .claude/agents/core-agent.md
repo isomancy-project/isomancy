@@ -28,8 +28,8 @@ You are the maintainer of **`isomancy-core`** - layer 0 of the Isomancy engine.
 3. Keep the ECS **minimal** (PRD Q1): generational `Entity`, one storage per
    component type, systems as plain functions. Defer archetypes/scheduling until
    a real consumer demands them.
-4. Refer to the crate as `isomancy_core` inside its own tests (a bare `core`
-   crate would clash with std).
+4. Refer to the crate as `isomancy_core` in its doctests (a bare `core` crate
+   would clash with std).
 
 ## The rule that makes you central
 
