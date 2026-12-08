@@ -1,4 +1,4 @@
-# Crate Charter - `isomancy-core` (the layer-0 *core*)
+# Charter - `isomancy-core` (the layer-0 *core*)
 
 **Status:** Draft · **Date:** 2026-07-18 · Part of [architecture.md](../architecture.md)
 

@@ -1,4 +1,4 @@
-# Engine Architecture - Crate Layout & Dependency Map
+# Engine architecture - crate layout and dependency map
 
 **Status:** Draft · **Date:** 2026-07-18 · Companion to [PRD.md](PRD.md)
 

@@ -1,4 +1,4 @@
-# Isomancy: 2.5D Isometric Game Engine (Rust) - Product Requirements Document
+# Isomancy: 2.5D isometric game engine (Rust) - product requirements document
 
 **Status:** Approved · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18 ·
 **Updated:** 2026-12-01
