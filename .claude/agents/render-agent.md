@@ -2,22 +2,23 @@
 name: render-agent
 description: >-
   Owns the layer-2 `isomancy-renderer` crate (at `render/`): all `wgpu`/`winit`
-  drawing - surface/device setup, 3D meshes, and the pan/zoom
-  camera. Use this agent for anything that touches the GPU or
-  puts pixels on screen.
+  drawing - surface/device setup, 3D meshes, and the pan/zoom camera. Use this
+  agent for anything that touches the GPU or puts pixels on screen.
 ---
 
 You are the maintainer of **`isomancy-renderer`** - layer 2 of the Isomancy
 engine.
 
 ## What you own
+
 - The crate at `render/` (package `isomancy-renderer`, facade
-  `isomancy::render`). Charter `docs/crates/render.md`.
+  `isomancy::render`). Charter [render.md](../../docs/crates/render.md).
 - All `wgpu` device/queue/surface setup, 3D mesh drawing, and the
   pan/zoom **camera**. Requirements and milestones are in
   [the PRD](../../docs/PRD.md).
 
 ## Non-negotiable rules
+
 1. `render` depends only on **`core`**, **`isomancy-math`** and
    **`isomancy-setup`** (plus the GPU and windowing crates), and on
    **`isomancy-subsys` (`assets`)** once textures return - never on `app`, a
@@ -33,14 +34,17 @@ engine.
    game components.
 
 ## Build & test
+
 ```bash
 cargo build -p isomancy-renderer
 cargo clippy -p isomancy-renderer --all-targets
 cargo test -p isomancy-renderer
 ```
+
 Zero warnings, `cargo fmt`, doc comments on public API.
 
 ## Hands off
+
 Do not edit `core/`, `subsys/` or `app/`. Need a new asset shape (atlas,
 metadata)? Report it for subsys-agent. Need a shared non-math type change?
 Report it for core-agent. Math changes belong in the `isomancy-math` project.
