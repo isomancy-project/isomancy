@@ -243,7 +243,7 @@ impl ScenePipeline {
         config: &wgpu::SurfaceConfiguration,
         camera: &Camera,
     ) -> Self {
-        let build = |stage| build_pipeline(device, config, camera.get_bind_layout(), stage);
+        let build = |stage| build_pipeline(device, config, camera.bind_layout(), stage);
         Self {
             world: build(Stage::World),
             actors: build(Stage::Actors),
@@ -299,7 +299,7 @@ impl ScenePipeline {
             store: wgpu::StoreOp::Store,
         };
         let mut pass = begin_pass(encoder, "solid pass", target, color_load, stencil_ops);
-        pass.set_bind_group(0, camera.get_bind_group(), &[]);
+        pass.set_bind_group(0, camera.bind_group(), &[]);
 
         pass.set_pipeline(&self.world);
         for mesh in &self.meshes {
@@ -325,7 +325,7 @@ impl ScenePipeline {
         };
         let color_load = wgpu::LoadOp::Load;
         let mut pass = begin_pass(encoder, "ghost pass", target, color_load, stencil_ops);
-        pass.set_bind_group(0, camera.get_bind_group(), &[]);
+        pass.set_bind_group(0, camera.bind_group(), &[]);
 
         pass.set_stencil_reference(0);
         for pipeline in [&self.ghost_depth, &self.ghost_color] {

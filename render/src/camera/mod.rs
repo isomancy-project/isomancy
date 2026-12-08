@@ -119,18 +119,28 @@ impl Camera {
         })
     }
 
+    /// The bind group that holds the camera's uniform buffer.
+    ///
+    /// # Panics
+    ///
+    /// If [`init`](Camera::init) has not been called.
     #[inline]
     #[must_use]
-    pub(crate) fn get_bind_group(&self) -> &wgpu::BindGroup {
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
         let Some(gpu) = &self.gpu else {
             panic!("Camera is not initialized.");
         };
         &gpu.bind_group
     }
 
+    /// The layout of [`bind_group`](Camera::bind_group), for building pipelines.
+    ///
+    /// # Panics
+    ///
+    /// If [`init`](Camera::init) has not been called.
     #[inline]
     #[must_use]
-    pub(crate) fn get_bind_layout(&self) -> &wgpu::BindGroupLayout {
+    pub(crate) fn bind_layout(&self) -> &wgpu::BindGroupLayout {
         let Some(gpu) = &self.gpu else {
             panic!("Camera is not initialized.");
         };
