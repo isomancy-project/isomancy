@@ -100,13 +100,13 @@ elevation: depth along the ground foreshortens by `sin θ = 1/√3`, height by
 on the `look_at` point and grows with the visible area, plus a fixed margin so
 tall geometry is not clipped when zoomed in. `pixel_to_world(px)` un-projects a
 cursor position (physical pixels, top-left origin) to the point on the horizontal
-plane through the `look_at` point, plus the view ray toward the viewer. `sample`
-uses it for mouse aiming. `look_at(center)` (M4) re-centres the view so the camera
-can follow an actor, and `pan` shifts it. `zoom_by(factor)` magnifies for factors
-below 1. `update_window_size` must be called whenever the window is resized. Free
-rotation is still deferred (see RN1).
+plane through the `look_at` point, plus the view ray toward the viewer. The
+sample game uses it for mouse aiming. `look_at(center)` (M4) re-centres the view
+so the camera can follow an actor, and `pan` shifts it. `zoom_by(factor)`
+magnifies for factors below 1. `update_window_size` must be called whenever the
+window is resized. Free rotation is still deferred (see RN1).
 
-**`Shape`** - the appearance **component** `sample` attaches to entities (the
+**`Shape`** - the appearance **component** a game attaches to entities (the
 replacement for the old `Sprite`). `Shape { kind: ShapeKind, color: [f32; 4] }`:
 a mesh choice plus a flat linear-RGBA color, lit by the scene's one directional
 light. Its position is the entity's `WorldPoint` component.
@@ -134,14 +134,14 @@ part of the player and the player hides the marker at its feet. The `scene` modu
 docs explain how the depth and stencil buffers do this. `Occludable` (the default
 when the component is absent) just lets the depth buffer hide it, and counts as
 part of the world: an `Always` actor behind it shows through as a ghost. `Hidden`
-skips the entity. Game rules such as line of sight belong in `sample`, which sets
+skips the entity. Game rules such as line of sight belong in the game, which sets
 this component: `Always` for an actor the player can see, `Hidden` for one it
 can't.
 
 **`RendererError`** - one variant per fallible `wgpu` step: init
 (`CreateSurface`, `RequestAdapter`, `RequestDevice`, `NoSurfaceConfig`) plus
 `Surface` for an unrecoverable per-frame error. Keeping `wgpu` out of the public
-error is deliberate - it preserves "only `render` speaks `wgpu`," so `sample`
+error is deliberate - it preserves "only `render` speaks `wgpu`," so a game
 handles a plain `RendererError`. Implements `std::error::Error`;
 `#[non_exhaustive]`.
 
@@ -185,7 +185,7 @@ The retired `tilemap`/`tilemap.wgsl` quad path is gone.
 - **No asset decoding or file IO** - when textured art returns it will consume an
   already-decoded `Image`; loading/atlases live in `assets`.
 - **No game rules or ECS mutation** - it *reads* the `World` to draw; it never
-  applies game logic (that is `sample`) or physics.
+  applies game logic (that is the game) or physics.
 - **Fixed isometric only.** The meshes are 3D and depth-tested, but the camera is
   a fixed true-isometric ortho view - no free rotation (RN1), no perspective, no
   general 3D scene graph.

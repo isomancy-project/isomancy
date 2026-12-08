@@ -17,7 +17,8 @@ The project is at an early stage, and many planned features do not exist yet.
 Each crate's design and status are in its charter in
 [docs/crates/](docs/crates/). Math is in the separate
 [`isomancy-math`](https://github.com/isomancy-project/math) project. The demo
-game is described in [sample/src/main.rs](sample/src/main.rs).
+game is the separate [sample](https://github.com/isomancy-project/sample)
+project.
 
 The docs describe what is intended. The code may only implement part of it.
 
@@ -27,10 +28,11 @@ The docs describe what is intended. The code may only implement part of it.
   [dependency order](docs/architecture.md#build-order).
 - **Keep the ECS minimal**, as decided in
   [Q1](docs/PRD.md#9-open-questions).
-- **Keep game-specific types in `sample`.** Engine crates must not define a
+- **Keep game-specific types in games.** Engine crates must not define a
   game's components, such as tiles, health or items.
-- **Let `sample` drive the engine API.** Do not add abstractions only because
-  they might be reused later.
+- **Let the [sample game](https://github.com/isomancy-project/sample) drive the
+  engine API.** Do not add abstractions only because they might be reused
+  later.
 - **Keep charters current.** Each is a short design note, not a PRD. Add one
   for each new crate or subsystem, and update it as its users' needs become
   clear.

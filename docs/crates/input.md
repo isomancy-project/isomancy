@@ -29,8 +29,8 @@ never uses math types and never maps a key, cursor, or scroll to a motion.** It
 records which of the engine's own [`Key`]s are down, where the cursor last was
 (physical pixels), and how far the wheel has scrolled since the last frame;
 deciding that `W` means "north-west", that the cursor position aims an actor, or
-that the wheel zooms is game *meaning*, and that lives in `sample`. This keeps the
-`sample → input → core` direction acyclic and leaves the game free to rebind
+that the wheel zooms is game *meaning*, and that lives in the game. This keeps the
+`game → input → core` direction acyclic and leaves the game free to rebind
 inputs to actions without the subsystem having an opinion.
 
 ## The `Key` boundary (and why)
@@ -73,8 +73,8 @@ types.
 
 - **No motion / no math types** - it does not turn keys, the cursor, or scroll
   into vectors, camera moves, or actions. Input→meaning mapping lives in
-  `sample` (which un-projects the cursor through the `Camera` and scales scroll
-  into zoom).
+  the game (the sample game un-projects the cursor through the `Camera` and
+  scales scroll into zoom).
 - **No windowing or event loop** - it consumes `winit` *events* handed to it;
   `app` owns the loop and the `Window` (architecture rule 5).
 - **No game rules** - it reports device state, not what the game does with it.
@@ -103,7 +103,7 @@ types.
 - **Mouse buttons & tile picking** - cursor position and per-frame scroll are now
   recorded (above), but button state and screen↔world *tile picking* are still
   out; picking may pull a minimal transform into `core` (see render RN1, and the
-  `Camera::pixel_to_world` un-project `sample` uses today for aiming).
+  `Camera::pixel_to_world` un-project the sample game uses today for aiming).
 - **Gamepad / other devices**, and **text / IME input**.
 - **Rebindable bindings / action maps** - `Key`→action is the game's concern for
   now; a reusable binding layer waits for a real reuse story.
@@ -112,10 +112,10 @@ types.
 
 ## Open questions (`input`-specific)
 
-- **IN1 - Where does key→action mapping live?** Today in `sample`, inline. If a
-  second consumer or a config-driven rebinding need appears, a small action-map
-  layer could live here (still without math types) or in `sample`; decide when
-  the need is real, per "let the consumer drive the API."
+- **IN1 - Where does key→action mapping live?** Today in the sample game,
+  inline. If a second consumer or a config-driven rebinding need appears, a
+  small action-map layer could live here (still without math types) or in the
+  game; decide when the need is real, per "let the consumer drive the API."
 - **IN2 - Mouse & tile picking.** Cursor position and scroll now live here; what
   remains open is *tile picking* proper (screen→world onto a hex tile). It needs a
   transform the `Camera` owns in `render` (`pixel_to_world` today); coordinate

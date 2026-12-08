@@ -36,7 +36,6 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
 ├─ render/                   layer 2 - isomancy-renderer: wgpu; 3D meshes + camera
 ├─ app/                      layer 3 - isomancy-app: window, loop, frame order
-├─ sample/                   layer 4 - the demo game (binary, composition root)
 └─ cli/                      isomancy-cli - the `isomancy` command line tool
 ```
 
@@ -58,7 +57,7 @@ explains why it is separate.
   Cargo treats a different URL (even with `www.` added) or tag as a different
   crate, whose types are incompatible.
 - Any engine crate that needs math depends on it directly.
-- `sample` uses it through the facade, as `isomancy::math`.
+- Games use it through the facade, as `isomancy::math`.
 
 ### The setup crate
 
@@ -74,12 +73,14 @@ them: the game has its own copy, which replaces the default through Cargo's
 Arrows mean **"depends on"**. The graph is a DAG - it must never contain a
 cycle. Read top-to-bottom: lower layers know nothing about higher ones.
 
-`sample` reaches the engine through the `isomancy` facade; the engine crates
-depend on one another **directly** (never through the facade - that would cycle).
+Games are separate projects, such as the
+[sample game](https://github.com/isomancy-project/sample). A game reaches the
+engine through the `isomancy` facade; the engine crates depend on one another
+**directly** (never through the facade - that would cycle).
 
 ```mermaid
 graph TD
-    sample[sample #40;binary#41;]
+    game[game #40;separate project#41;]
     isomancy[isomancy #40;facade#41;]
     app[app]
     renderer[render]
@@ -88,7 +89,7 @@ graph TD
     math[isomancy-math #40;separate project#41;]
     setup[isomancy-setup #40;separate project#41;]
 
-    sample --> isomancy
+    game --> isomancy
     isomancy --> app
     isomancy --> renderer
     isomancy --> subsys
@@ -123,22 +124,22 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 | 2 - Rendering | `render/` | `isomancy-renderer` | `core` | `isomancy-math`, `isomancy-setup`, `wgpu`, `winit`, `pollster`, `bytemuck` |
 | - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math`, `isomancy-setup` |
 | 3 - App runner | `app/` | `isomancy-app` | `core`, `subsys`, `render` | `winit` (owns the event loop and window) |
-| 4 - Composition root | `sample/` | `sample` | `isomancy` (facade) | - |
+| 4 - Composition root | separate project | the game | `isomancy` (facade) | - |
 
 ## The golden rules (this is the whole point)
 
 1. **`core` depends on no internal crate.** It is the shared vocabulary
    (entities, components, time). Everything points *toward* it. Math types come
    from [`isomancy-math`](#math-is-a-separate-project).
-2. **Nothing depends on `sample`.** The game is a leaf. If an engine crate ever
-   needs something from `sample`, that thing belongs in an engine crate instead.
+2. **Nothing depends on a game.** Games are leaves. If an engine crate ever
+   needs something from a game, that thing belongs in an engine crate instead.
    Likewise, no engine crate depends on `app`, except the facade.
 3. **No cycles, ever.** If crate A needs B and B needs A, the shared piece
    belongs in a lower crate (usually `core`). Rust will refuse to compile a
    cycle - treat that error as a design signal, not an obstacle to work around.
 4. **Avoid sideways dependencies within a layer.** `physics` should not depend
    on `render`, `input` should not depend on `physics`, etc. Subsystems
-   communicate through shared `core` types and are composed by `sample`. Note
+   communicate through shared `core` types and are composed by games. Note
    the layer-1 subsystems are **modules of one crate (`isomancy-subsys`)**, so
    the compiler no longer refuses a sideways `use`; keep the modules from
    reaching into each other by review, not by `cargo`.

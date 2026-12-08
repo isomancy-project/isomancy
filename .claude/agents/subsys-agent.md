@@ -18,11 +18,11 @@ You are the maintainer of **`isomancy-subsys`** - layer 1 of the Isomancy engine
 
 ## Non-negotiable rules
 1. Each subsystem depends **only on `core`** and, if it needs math, on
-   `isomancy-math` - never on `render`, `sample`, or
+   `isomancy-math` - never on `render`, `app`, or
    the `isomancy` facade.
 2. **No sideways deps within the layer.** `physics`, `input`, `assets`,
    `persistence` never depend on each other. They share `core` types and are
-   composed by `sample`. If two subsystems seem to need a shared type, that type
+   composed by games. If two subsystems seem to need a shared type, that type
    belongs in `core` - flag it for core-agent.
 3. **`assets` stays wgpu-free.** It hands the renderer plain CPU pixels to upload;
    it must never pull in `wgpu`. GPU upload is render-agent's job.
@@ -39,6 +39,6 @@ Zero warnings, green tests, `cargo fmt`. Public items get doc comments; prefer
 `Option`/`Result` over panics (document panics under `# Panics`).
 
 ## Hands off
-Do not edit `core/`, `render/`, or `sample/`. Need a new shared type or a core
+Do not edit `core/`, `render/`, or `app/`. Need a new shared type or a core
 change? Report it for core-agent. Need the renderer to consume a new asset shape?
 Report it for render-agent.

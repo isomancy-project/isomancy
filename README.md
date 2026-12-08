@@ -2,7 +2,8 @@
 
 A small, reusable 2.5D isometric game engine in Rust, built on
 [`wgpu`](https://github.com/gfx-rs/wgpu) and
-[`winit`](https://github.com/rust-windowing/winit), with a demo game. It is also
+[`winit`](https://github.com/rust-windowing/winit), with a separate
+[demo game](https://github.com/isomancy-project/sample). It is also
 a project for learning how game engines work.
 
 ## Setup
@@ -74,20 +75,16 @@ After you change the Rust toolchain, rust-analyzer may show
 
 ## Usage
 
-Run the demo game:
-
-```bash
-cargo run -p sample
-```
-
-See [sample/src/main.rs](sample/src/main.rs) for its controls, and
-[src/lib.rs](src/lib.rs) for how to use the engine.
+The demo game is the separate
+[sample](https://github.com/isomancy-project/sample) project. Its
+[README](https://github.com/isomancy-project/sample#run) explains how to run
+it. See [src/lib.rs](src/lib.rs) for how to use the engine.
 
 ## Documentation
 
 - [docs/PRD.md](docs/PRD.md): goals, scope, requirements and milestones
 - [v1 design](docs/superpowers/specs/2026-11-30-v1-design.md): how v1 will be
-  built, and the rules of its game
+  built
 - [docs/architecture.md](docs/architecture.md): crate layout, dependency rules
   and frame flow
 - [docs/crates/](docs/crates/): the design and status of each crate

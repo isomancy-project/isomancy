@@ -5,7 +5,7 @@
 //! pipelines, shaders, textures, samplers, and the per-frame render pass - so no
 //! other crate needs to know `wgpu` exists.
 //!
-//! `sample` (layer 3) owns the `winit` event loop and the window; it hands the
+//! `isomancy-app` (layer 3) owns the `winit` event loop and the window; it hands the
 //! window to [`Renderer::new`], then calls [`Renderer::resize`] and
 //! [`Renderer::render`] in response to events (architecture rule 5). Each frame
 //! it passes the [`isomancy_core::ecs::World`] and a [`Camera`]; the renderer

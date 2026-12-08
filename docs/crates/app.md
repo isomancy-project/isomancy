@@ -44,7 +44,8 @@ The game receives a `Context` (the `World`, the `Camera` and the `InputState`).
   [app/src/lib.rs](../../app/src/lib.rs), and the private event handler in
   [app/src/runner/mod.rs](../../app/src/runner/mod.rs). The tests cover the parts
   that need no window, GPU or event loop.
-- **Used by:** the engine's `sample`, which implements `Game`. It no longer
-  needs `winit`.
+- **Used by:** games, such as the
+  [sample game](https://github.com/isomancy-project/sample), which implement
+  `Game`. They do not need `winit`.
 - **Known problem:** a key held while the window loses focus stays held,
   because `winit` sends no release for it.
