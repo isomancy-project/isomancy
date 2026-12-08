@@ -7,7 +7,7 @@ use std::process::Command;
 
 use cargo_metadata::semver::Version;
 
-use crate::release::{fetch_versions, parse_version, ENGINE_URL};
+use crate::release::{fetch_versions, parse_version, tool_version, ENGINE_URL};
 
 /// What `isomancy update` does.
 #[derive(Debug, PartialEq)]
@@ -24,8 +24,7 @@ enum Action {
 /// Fails if `version` is not a version, if the releases cannot be read, if the release does not
 /// exist, or if Cargo fails. This tool stays installed when it fails.
 pub fn run(version: Option<String>) -> Result<(), String> {
-    let installed = Version::parse(env!("CARGO_PKG_VERSION"))
-        .expect("isomancy-cli: invalid cargo package version");
+    let installed = tool_version();
     let requested = version.as_deref().map(parse_version).transpose()?;
     let releases = fetch_versions(ENGINE_URL)?;
     let action = choose(requested.as_ref(), &installed, &releases)?;
