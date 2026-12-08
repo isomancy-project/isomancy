@@ -7,20 +7,24 @@
 
 **Layout.** `cli` is the crate `isomancy-cli` (at `cli/`). It builds the binary
 `isomancy`. `main.rs` parses the command line, and each command has its own
-module: `new/`, `doctor/` and `update/`. `project/` reads a project's Cargo
-metadata for `new` and `doctor`, and `release/` reads the engine's release tags
-for `update`. It is a tool, not a layer; the dependency rule is in
+module: `new/` (also for `init`), `doctor/` and `update/`. `project/` reads a
+project's Cargo metadata for `new` and `doctor`, and `release/` reads the
+engine's release tags for `update`. It is a tool, not a layer; the dependency
+rule is in
 [architecture.md](../architecture.md#the-command-line-tool).
 
 ## Responsibility (the one job)
 
-`cli` creates and checks Isomancy games, and updates itself. It has three
+`cli` creates and checks Isomancy games, and updates itself. It has four
 commands:
 
 - `isomancy new <name>` makes a game that depends on the engine and has its own
   copy of `isomancy-setup`, so the game can change the setup. The steps, the
   engine source and the checks are in the
   [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
+- `isomancy init` makes the same game in the current directory, and keeps the
+  files that are already there. The differences from `new` are in the
+  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-init---engine-path-path).
 - `isomancy doctor` checks a game and the tools it needs. The checks are in the
   [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-doctor).
 - `isomancy update [version]` replaces the installed `isomancy` with a release
@@ -43,12 +47,13 @@ Templates for `Cargo.toml`, `src/main.rs` and `README.md` are in
 
 - **No engine code.** It can be built and released alone.
 - **No game rules.** The template game is only a starting point.
-- **No changes to games after `new`.** `doctor` only reads a game, and
+- **No changes to games after `new` or `init`.** `doctor` only reads a game, and
   `update` only replaces the tool. A game changes its engine version in its own
   `Cargo.toml`.
 
 ## Testing
 
 Each module has its tests in its own `tests.rs`. They use temporary
-directories and a fake engine, and run offline. Two ignored tests create a game
-with the real engine: one builds it, the other runs `doctor` on it.
+directories and a fake engine, and run offline. Three ignored tests create a
+game with the real engine: one builds it, one runs `doctor` on it, and one runs
+`init` in a directory with files.

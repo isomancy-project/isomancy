@@ -1,9 +1,10 @@
-//! `isomancy new`: creates a game project.
+//! `isomancy new` and `isomancy init`: create a game project, in a new directory or in the
+//! current one.
 //!
 //! The project depends on the engine, from its release tag or from a local path. It also gets its
 //! own copy of the engine's `isomancy-setup` in `setup/`, which the manifest patches in, so the
-//! game can change its setup without forking the engine, and a README that explains this. If
-//! any step fails, the half-made project is deleted again.
+//! game can change its setup without forking the engine, and a README that explains this. If any
+//! step fails, everything that was created is deleted again.
 
 use std::{
     fs,
@@ -24,19 +25,59 @@ const README_TEMPLATE: &str = include_str!("../templates/README.md.template");
 /// The files of the setup's root directory that the copy needs, next to `src/`.
 const SETUP_FILES: [&str; 4] = ["Cargo.toml", "clippy.toml", "LICENSE-MIT", "LICENSE-APACHE"];
 
-/// Deletes an unfinished project when dropped. Set it to `None` to keep the project.
-struct Cleanup<'a>(Option<&'a Path>);
+/// The entries of a directory that make it a Cargo project. `init` does not replace them.
+const PROJECT_ENTRIES: [&str; 4] = ["Cargo.toml", "Cargo.lock", "src", "setup"];
+/// What `init` may create besides the [`PROJECT_ENTRIES`]: the README, and what `cargo init`
+/// adds.
+const OTHER_INIT_ENTRIES: [&str; 3] = ["README.md", ".gitignore", ".git"];
+/// The file that `cargo init` changes if it already exists.
+const GITIGNORE: &str = ".gitignore";
 
-impl Drop for Cleanup<'_> {
+/// Undoes an unfinished project when dropped, unless [`keep`] was called: deletes what was
+/// created, and writes back what was changed.
+///
+/// [`keep`]: Cleanup::keep
+struct Cleanup {
+    /// Files and directories to delete.
+    created: Vec<PathBuf>,
+    /// Files to write back, with their old contents.
+    changed: Vec<(PathBuf, Vec<u8>)>,
+}
+
+impl Cleanup {
+    /// Keeps the project: nothing is deleted or written back.
+    fn keep(&mut self) {
+        self.created.clear();
+        self.changed.clear();
+    }
+}
+
+impl Drop for Cleanup {
     fn drop(&mut self) {
-        let Some(dir) = self.0.filter(|dir| dir.exists()) else {
-            return;
-        };
-        if let Err(err) = fs::remove_dir_all(dir) {
-            eprintln!(
-                "cannot delete '{}': {err}; delete it by hand",
-                dir.display()
-            );
+        for (path, contents) in &self.changed {
+            if let Err(err) = fs::write(path, contents) {
+                eprintln!(
+                    "cannot restore '{}': {err}; undo the changes by hand",
+                    path.display()
+                );
+            }
+        }
+        for path in &self.created {
+            // `symlink_metadata` does not follow links, so a link is deleted, not its target.
+            let Ok(metadata) = path.symlink_metadata() else {
+                continue;
+            };
+            let removed = if metadata.is_dir() {
+                fs::remove_dir_all(path)
+            } else {
+                fs::remove_file(path)
+            };
+            if let Err(err) = removed {
+                eprintln!(
+                    "cannot delete '{}': {err}; delete it by hand",
+                    path.display()
+                );
+            }
         }
     }
 }
@@ -47,49 +88,151 @@ impl Drop for Cleanup<'_> {
 /// Otherwise it uses the release that matches this tool's version, which must exist.
 /// The cheap checks run before anything is written, and a failure later deletes the project.
 pub fn run(parent: &Path, name: &str, engine_path: Option<&Path>) -> Result<(), String> {
-    let parent = parent.canonicalize().map_err(|err| {
-        format!(
-            "cannot open the directory '{}': {err}; \
-             change to a directory that exists and that you can open",
-            parent.display()
-        )
-    })?;
+    let parent = open_dir(parent)?;
     let project_dir = parent.join(name);
 
-    if is_inside_cargo_project(&parent) {
-        return Err("cannot create a game inside another Cargo project; \
-            change to a directory outside of it"
-            .into());
-    }
+    check_outside_cargo_project(&parent)?;
     check_name(name)?;
     if project_dir.exists() {
         return Err(already_exists(&project_dir));
     }
-    // This waits for the network, so it comes after the cheap checks.
-    let isomancy_origin = match engine_path {
-        Some(path) => find_engine(&parent.join(path), &project_dir),
-        None => check_release(
-            env!("CARGO_PKG_REPOSITORY"),
-            concat!("v", env!("CARGO_PKG_VERSION")),
-        ),
-    }?;
+    let isomancy_origin = engine_origin(&parent, engine_path, &project_dir)?;
 
-    let mut cleanup = claim_project_dir(&project_dir, name)?;
-
-    let cargo_contents = CARGO_TEMPLATE
-        .replace("{{PROJECT_NAME}}", name)
-        .replace("{{ISOMANCY_ORIGIN}}", &isomancy_origin);
-    let main_contents = MAIN_TEMPLATE.replace("{{PROJECT_NAME}}", name);
-    write_file(&project_dir.join("Cargo.toml"), &cargo_contents)?;
-    write_file(&project_dir.join("src/main.rs"), &main_contents)?;
-    write_file(&project_dir.join("README.md"), &readme_contents(name))?;
-    add_setup(&project_dir)?;
-    cleanup.0 = None;
+    let mut cleanup = claim_project_dir(&project_dir)?;
+    cargo_init(&project_dir, name, "by using another name")?;
+    fill_project(&project_dir, name, &isomancy_origin)?;
+    cleanup.keep();
 
     println!("Created '{name}'. Run the game:");
     println!("cd {name}");
     println!("cargo run");
     Ok(())
+}
+
+/// Makes the directory `dir` a project, named after the directory, and prints how to run it.
+///
+/// Files that are already in `dir` stay, and an existing `README.md` is kept. Fails if `dir`
+/// already has one of the [`PROJECT_ENTRIES`]. `engine_path` is relative to `dir`, as in
+/// [`run`]. A failure deletes only what this function created.
+pub fn init(dir: &Path, engine_path: Option<&Path>) -> Result<(), String> {
+    let dir = open_dir(dir)?;
+    let name = dir
+        .file_name()
+        .ok_or("the directory has no name; run 'isomancy init' in a directory that has one")?
+        .to_str()
+        .ok_or("the directory's name is not valid UTF-8; rename the directory")?;
+
+    check_name(name).map_err(|err| format!("the game is named after its directory: {err}"))?;
+    let existing = PROJECT_ENTRIES
+        .map(|entry| dir.join(entry))
+        .into_iter()
+        .find(|path| is_present(path));
+    if let Some(existing) = existing {
+        return Err(format!(
+            "'{}' already exists; run 'isomancy init' in a directory that is not a project yet, \
+             or use 'isomancy new'",
+            existing.display()
+        ));
+    }
+    check_outside_cargo_project(&dir)?;
+    let isomancy_origin = engine_origin(&dir, engine_path, &dir)?;
+    let has_readme = is_present(&dir.join("README.md"));
+
+    let mut cleanup = init_cleanup(&dir)?;
+    cargo_init(&dir, name, "by renaming the directory")?;
+    fill_project(&dir, name, &isomancy_origin)?;
+    cleanup.keep();
+
+    println!("Created '{name}'. Run the game:");
+    println!("cargo run");
+    if has_readme {
+        println!("The existing README.md was kept.");
+    }
+    Ok(())
+}
+
+/// What a failed `init` in `dir` must undo: the entries that are not there yet, and the
+/// contents of an existing `.gitignore`, which `cargo init` changes.
+fn init_cleanup(dir: &Path) -> Result<Cleanup, String> {
+    let created = PROJECT_ENTRIES
+        .iter()
+        .chain(&OTHER_INIT_ENTRIES)
+        .map(|entry| dir.join(entry))
+        .filter(|path| !is_present(path))
+        .collect();
+    let gitignore = dir.join(GITIGNORE);
+    let changed = if is_present(&gitignore) {
+        let contents = fs::read(&gitignore).map_err(|err| {
+            format!(
+                "cannot read '{}': {err}; check that it is a file that you can read",
+                gitignore.display()
+            )
+        })?;
+        vec![(gitignore, contents)]
+    } else {
+        Vec::new()
+    };
+    Ok(Cleanup { created, changed })
+}
+
+/// Whether `path` exists. Unlike [`Path::exists`], a symlink counts, even if its target does
+/// not exist, so it is neither written through nor deleted.
+fn is_present(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
+/// The absolute path of `dir`, without symlinks.
+fn open_dir(dir: &Path) -> Result<PathBuf, String> {
+    dir.canonicalize().map_err(|err| {
+        format!(
+            "cannot open the directory '{}': {err}; \
+             change to a directory that exists and that you can open",
+            dir.display()
+        )
+    })
+}
+
+/// Fails if `dir` or one of its parents has a `Cargo.toml`.
+fn check_outside_cargo_project(dir: &Path) -> Result<(), String> {
+    if is_inside_cargo_project(dir) {
+        return Err("cannot create a game inside another Cargo project; \
+            change to a directory outside of it"
+            .into());
+    }
+    Ok(())
+}
+
+/// The engine's `Cargo.toml` dependency for a project in `project_dir`: the local engine at
+/// `engine_path`, relative to `base`, or else the release that matches this tool's version.
+fn engine_origin(
+    base: &Path,
+    engine_path: Option<&Path>,
+    project_dir: &Path,
+) -> Result<String, String> {
+    // This waits for the network, so callers run it after the cheap checks.
+    match engine_path {
+        Some(path) => find_engine(&base.join(path), project_dir),
+        None => check_release(
+            env!("CARGO_PKG_REPOSITORY"),
+            concat!("v", env!("CARGO_PKG_VERSION")),
+        ),
+    }
+}
+
+/// Writes the templates to the project that `cargo init` created in `project_dir`, and adds
+/// its own setup. Keeps an existing `README.md`.
+fn fill_project(project_dir: &Path, name: &str, isomancy_origin: &str) -> Result<(), String> {
+    let cargo_contents = CARGO_TEMPLATE
+        .replace("{{PROJECT_NAME}}", name)
+        .replace("{{ISOMANCY_ORIGIN}}", isomancy_origin);
+    let main_contents = MAIN_TEMPLATE.replace("{{PROJECT_NAME}}", name);
+    write_file(&project_dir.join("Cargo.toml"), &cargo_contents)?;
+    write_file(&project_dir.join("src/main.rs"), &main_contents)?;
+    let readme = project_dir.join("README.md");
+    if !is_present(&readme) {
+        write_file(&readme, &readme_contents(name))?;
+    }
+    add_setup(project_dir)
 }
 
 /// The project's README.
@@ -133,11 +276,12 @@ fn already_exists(dir: &Path) -> String {
     )
 }
 
-/// Creates the directory `dir` and runs `cargo init` in it. Fails if `dir` already exists.
+/// Creates the directory `dir`, and returns a guard that deletes it again. Fails if `dir`
+/// already exists.
 ///
 /// The directory is created before the guard, so the guard can only ever delete a directory
-/// that this function created. Once this returns, the guard lives in the caller.
-fn claim_project_dir<'a>(dir: &'a Path, name: &str) -> Result<Cleanup<'a>, String> {
+/// that this function created.
+fn claim_project_dir(dir: &Path) -> Result<Cleanup, String> {
     fs::create_dir(dir).map_err(|err| {
         if err.kind() == std::io::ErrorKind::AlreadyExists {
             return already_exists(dir);
@@ -148,7 +292,15 @@ fn claim_project_dir<'a>(dir: &'a Path, name: &str) -> Result<Cleanup<'a>, Strin
             dir.display()
         )
     })?;
-    let cleanup = Cleanup(Some(dir));
+    Ok(Cleanup {
+        created: vec![dir.to_path_buf()],
+        changed: Vec::new(),
+    })
+}
+
+/// Runs `cargo init` for the package `name` in `dir`. If Cargo rejects the name, `rename_hint`
+/// says how to choose another one, such as "by using another name".
+fn cargo_init(dir: &Path, name: &str, rename_hint: &str) -> Result<(), String> {
     let output = Command::new("cargo")
         .arg("init")
         .arg("--quiet")
@@ -162,11 +314,11 @@ fn claim_project_dir<'a>(dir: &'a Path, name: &str) -> Result<Cleanup<'a>, Strin
         let message = String::from_utf8_lossy(&output.stderr);
         return Err(format!(
             "cannot create '{name}': {}\nFix the problem that Cargo reports, \
-             for example by using another name.",
+             for example {rename_hint}.",
             message.trim()
         ));
     }
-    Ok(cleanup)
+    Ok(())
 }
 
 /// The path that leads from the directory `from` to `to`. Both must be absolute

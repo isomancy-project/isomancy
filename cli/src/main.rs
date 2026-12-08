@@ -22,10 +22,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Creates a new project in the current directory
+    /// Creates a new project in a new directory, inside the current one
     New {
-        /// Name of the new project
+        /// Name of the new project, and of its directory
         name: String,
+        /// Path of a local engine, used instead of the released one
+        #[arg(long, short)]
+        engine_path: Option<PathBuf>,
+    },
+    /// Makes the current directory a new project, named after the directory
+    Init {
         /// Path of a local engine, used instead of the released one
         #[arg(long, short)]
         engine_path: Option<PathBuf>,
@@ -49,6 +55,7 @@ fn main() -> ExitCode {
     });
     let result = cwd.and_then(|dir| match cli.command {
         Commands::New { name, engine_path } => new::run(&dir, &name, engine_path.as_deref()),
+        Commands::Init { engine_path } => new::init(&dir, engine_path.as_deref()),
         Commands::Doctor => doctor::run(&dir),
         Commands::Update { version } => update::run(version),
     });
