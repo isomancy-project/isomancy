@@ -377,7 +377,7 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 
 ## 10. Milestones
 
-Milestones 1-5 are complete. Each later milestone gets its own design and plan.
+Milestones 1-6 are complete. Each later milestone gets its own design and plan.
 The [v1 design](superpowers/specs/2026-11-30-v1-design.md#approaches) explains
 the order.
 
