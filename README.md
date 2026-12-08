@@ -57,9 +57,13 @@ cargo test -p isomancy-renderer -- --ignored  # rendering tests; need a GPU
 cargo clippy --all-targets
 cargo fmt --check
 cargo doc --no-deps
+scripts/docs-site.sh  # the docs site, in target/docs-site; needs mdbook, lychee, jq
 ```
 
-VS Code tasks for these are in [.vscode/tasks.json](.vscode/tasks.json).
+VS Code tasks for these are in [.vscode/tasks.json](.vscode/tasks.json). The
+versions of [mdBook](https://github.com/rust-lang/mdBook) and
+[lychee](https://github.com/lycheeverse/lychee) that CI uses are in
+[docs.yml](.github/workflows/docs.yml).
 
 ### Macro errors in VS Code
 
