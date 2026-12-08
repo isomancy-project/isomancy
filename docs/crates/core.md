@@ -36,7 +36,7 @@ types come from
 - **No file or asset IO.** (→ `assets` / `persistence`)
 - **No game rules** - no `Essence`, tiles, health, missions, or any specific
   game's components. `core` defines the *machinery* for components, not the
-  game's components. Those live in `sample`.
+  game's components. Those live in the game.
 - **No owning the game loop** - `core` provides timing *helpers*; the loop lives
   in `app` (see architecture rule 5).
 
@@ -82,7 +82,7 @@ types come from
   `finished()` / `fraction()` / `remaining()`; `reset()` re-arms. No callbacks
   and no execution - deliberately *not* an interrupt, so it stays deterministic
   and off the loop. The generic counter behind game-side timers (cooldowns,
-  spawn cadence); the game's timer *components* live in `sample`, not here.
+  spawn cadence); the game's timer *components* live in the game, not here.
 
 ## Dependencies
 

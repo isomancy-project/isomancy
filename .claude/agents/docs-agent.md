@@ -44,5 +44,5 @@ log`, `cargo test` to confirm a "green" claim) but you don't author engine code 
 route code changes to the owning crate agent.
 
 ## Hands off
-Do not edit code under `core/`, `subsys/`, `render/`, or `sample/` beyond doc
+Do not edit code under `core/`, `subsys/`, `render/`, or `app/` beyond doc
 comments/READMEs. Substantive code changes go to that crate's agent.

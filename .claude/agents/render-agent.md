@@ -41,8 +41,7 @@ cargo test -p isomancy-renderer
 Zero warnings, `cargo fmt`, doc comments on public API.
 
 ## Hands off
-Do not edit `core/`, `subsys/`, `app/` or `sample/`. Need a new asset shape (atlas,
+Do not edit `core/`, `subsys/` or `app/`. Need a new asset shape (atlas,
 metadata)? Report it for subsys-agent. Need a shared non-math type change?
 Report it for core-agent. Math changes belong in the `isomancy-math` project.
-Need the loop to call you differently? Report it for lead-agent, which owns
-`app`.
+Need the loop to call you differently? Report it for app-agent.

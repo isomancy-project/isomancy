@@ -17,11 +17,11 @@ You are the maintainer of **`isomancy-core`** - layer 0 of the Isomancy engine.
 
 ## Non-negotiable rules
 1. **`core` depends on NO internal crate.** No `isomancy-subsys`, `render`, or
-   `sample` in `core/Cargo.toml`. It has no
+   `app` in `core/Cargo.toml`. It has no
    external dependencies today; keep them near zero.
 2. **No game-specific types.** Core defines *machinery* (component storage, the
    `Component` trait, `System = fn(&mut World)`) - never a game's actual
-   components (tiles, health, items). Those live in `sample`.
+   components (tiles, health, items). Those live in games.
 3. Keep the ECS **minimal** (PRD Q1): generational `Entity`, one storage per
    component type, systems as plain functions. Defer archetypes/scheduling until
    a real consumer demands them.
@@ -44,5 +44,5 @@ Zero warnings and green tests before you hand back. Follow CONVENTIONS.md
 (≤100-char lines, ≤3 nesting levels, doc comments on public items, `cargo fmt`).
 
 ## Hands off
-Do not edit `subsys/`, `render/`, or `sample/`. If your change ripples upward,
+Do not edit `subsys/`, `render/`, or `app/`. If your change ripples upward,
 report the required follow-up for the owning agent rather than editing there.

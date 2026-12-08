@@ -11,7 +11,7 @@
 //! - [`World`] - owns entities and their component storages. `spawn` / `despawn`,
 //!   `insert` / `remove` / `get` / `get_mut`, and per-type `query` / `query_mut`.
 //! - **Component** - any `'static` type is storable (blanket [`Component`] impl);
-//!   game components (tiles, health, …) are defined in `sample`, never here.
+//!   game components (tiles, health, …) are defined in each game, never here.
 //! - **System** - just a function that takes `&mut World` (see [`System`]).
 //!
 //! Storage is one `Vec<Option<T>>` per component type, indexed by entity index
@@ -69,7 +69,7 @@ impl Entity {
 }
 
 /// A system is any function that advances the world for a frame/step. Systems
-/// are plain functions (no scheduler in v1); `sample` calls them in order.
+/// are plain functions (no scheduler in v1); the game calls them in order.
 ///
 /// This alias is documentation, not a requirement - a system that needs extra
 /// inputs (delta time, input state) is just a function with more parameters.

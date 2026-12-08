@@ -8,13 +8,13 @@
 //! [`Key`] vocabulary, so game and renderer code never has to name `winit`'s
 //! large `KeyCode` enum. For the mouse it records the last cursor position (in
 //! physical pixels) and a per-frame scroll accumulator. The `winit`→state
-//! boundary is the same for both: the sample forwards `KeyboardInput`,
+//! boundary is the same for both: `app` forwards `KeyboardInput`,
 //! `CursorMoved`, and `MouseWheel` events into this state.
 //!
 //! It is deliberately **pure state**: no axes, no "camera moves left on `Left`"
 //! mapping, no reduction of `winit`'s `MouseScrollDelta` variants.
 //! Turning keys, cursor, and scroll into motion is game *meaning* and lives in
-//! the `sample` crate - mirroring how `assets` stays free of `wgpu`. This module
+//! the game - mirroring how `assets` stays free of `wgpu`. This module
 //! only records which of *our* keys are down, where the cursor last was, and how
 //! far it has scrolled this frame.
 //!
@@ -83,7 +83,7 @@ pub enum Key {
 /// variants are constructible in tests, unlike a whole
 /// [`KeyEvent`]). Both the arrow cluster and `WASD` are
 /// recognised, and the `=`/numpad-`+` keys fold to [`Key::Plus`] while `-`/
-/// numpad-`-` fold to [`Key::Minus`], mirroring the sample's zoom controls.
+/// numpad-`-` fold to [`Key::Minus`], mirroring the sample game's zoom controls.
 pub fn map_keycode(code: KeyCode) -> Option<Key> {
     match code {
         KeyCode::ArrowUp => Some(Key::Up),
@@ -176,7 +176,7 @@ impl InputState {
 
     /// Records the last known cursor position, in physical pixels.
     ///
-    /// Fed from `winit`'s `CursorMoved` event (the sample passes
+    /// Fed from `winit`'s `CursorMoved` event (`app` passes
     /// `position.x as f32, position.y as f32`). Purely stored - this module
     /// attaches no meaning to the coordinates.
     pub fn set_cursor(&mut self, x: f32, y: f32) {
@@ -191,7 +191,7 @@ impl InputState {
 
     /// Accumulates scroll `delta` into the running per-frame total.
     ///
-    /// The sample reduces `winit`'s `MouseScrollDelta` (either `LineDelta(_, y)`
+    /// `app` reduces `winit`'s `MouseScrollDelta` (either `LineDelta(_, y)`
     /// or `PixelDelta(p)`) to a single scalar before calling this, so multiple
     /// wheel events within a frame sum together.
     pub fn add_scroll(&mut self, delta: f32) {

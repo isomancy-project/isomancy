@@ -30,9 +30,8 @@ resolver = "2"
 #   subsys/*  layer 1 - isomancy-subsys
 #   render/   layer 2 - isomancy-renderer
 #   app/      layer 3 - isomancy-app (the facade depends on it)
-#   sample/   layer 4 - the demo game (depends on `isomancy`; nothing depends on it)
 #   cli/      isomancy-cli - the `isomancy` command (depends on no engine crate)
-members = ["core", "subsys", "render", "app", "sample", "cli"]
+members = ["core", "subsys", "render", "app", "cli"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
@@ -44,7 +43,7 @@ isomancy-setup = { git = "https://github.com/isomancy-project/setup", tag = "v0.
 # Image decoding for `assets`; PNG-only for now to keep the build lean (sprites
 # are PNG). Add formats to `features` here when a game needs them.
 image = { version = "0.25.5", default-features = false, features = ["png"] }
-# Renderer (layer 2) + the sample binary's windowing. `wgpu` is the GPU API,
+# Renderer (layer 2) + the app crate's windowing. `wgpu` is the GPU API,
 # `winit` the window/event loop; `pollster` blocks on wgpu's async init so the
 # renderer's public API stays sync; `bytemuck` casts POD vertex structs to bytes.
 wgpu = "30.0.0"

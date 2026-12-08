@@ -35,9 +35,9 @@ GPU present.
 
 - **No GPU** - no `wgpu`, no textures/samplers/bind groups. It produces the raw
   pixels a `wgpu::Texture` is built *from*. (→ `render`)
-- **No windowing or input** - no `winit`. (→ `input` / `sample`)
+- **No windowing or input** - no `winit`. (→ `input` / `app`)
 - **No game rules** - it loads *data*, it does not interpret a game's meaning of
-  it. Level *schemas* (what a tile or object means) live in `sample`; `assets`
+  it. Level *schemas* (what a tile or object means) live in the game; `assets`
   only provides the generic load + decode.
 - **No save/load of live world state** - that is `persistence`'s job (writing a
   running `World` back out), a separate subsystem. `assets` is the read-side of

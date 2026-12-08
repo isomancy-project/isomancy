@@ -5,7 +5,7 @@
 //! entities through the [`ScenePipeline`](crate::scene::ScenePipeline) as
 //! flat-shaded 3D meshes, resolved by a depth buffer, viewed by a [`Camera`].
 //! The public API is synchronous - `wgpu`'s async init is driven to completion
-//! with `pollster` - so `sample` needs no async runtime. Each draw path lives in
+//! with `pollster` - so `app` needs no async runtime. Each draw path lives in
 //! its own module; the `Renderer` owns the shared GPU core
 //! (surface/device/queue/config + depth buffer) and composes those pipelines.
 
@@ -97,7 +97,7 @@ impl Renderer {
     /// Draw one frame: project `world`'s meshes through `camera`, clear color and
     /// depth, draw the depth-tested scene, and present.
     ///
-    /// Transient surface errors are handled here so `sample` never has to know
+    /// Transient surface errors are handled here so `app` never has to know
     /// `wgpu` - `Lost`/`Outdated` reconfigure and skip the frame, `Timeout` is
     /// skipped. Only an unrecoverable error surfaces to the caller.
     ///
