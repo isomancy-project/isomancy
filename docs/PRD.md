@@ -364,8 +364,10 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
   **RESOLVED:** the game gets its own repository and replaces the engine's
   `sample`. See the [setup
   design](superpowers/specs/2026-12-01-setup-design.md#moving-sample-q7).
-- **Q8 - Which mesh formats are used?** Decide in milestone 7. Owner: author.
-  How `isomancy convert` gets the project's basis is **RESOLVED** in the [v1
+- **Q8 - Which mesh formats are used?** **RESOLVED:** originals are OBJ files,
+  and converted meshes use the engine's own binary format. See the [meshes
+  design](superpowers/specs/2026-12-09-meshes-design.md#decisions). How
+  `isomancy convert` gets the project's basis is in the [v1
   design](superpowers/specs/2026-11-30-v1-design.md#mesh-conversion).
 - **Q9 - Should text and audio use libraries?** Decide for text in milestone 8
   and for audio in milestone 11. Owner: author.
