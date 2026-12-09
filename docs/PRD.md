@@ -1,4 +1,4 @@
-# Isomancy: 2.5D Isometric Game Engine (Rust) - Product Requirements Document
+# Isomancy: 2.5D isometric game engine (Rust) - product requirements document
 
 **Status:** Approved · **Author:** Joel Hirsbrunner · **Date:** 2026-07-18 ·
 **Updated:** 2026-12-01
@@ -187,7 +187,8 @@ Priority: **Must** (v1 blocker) · **Should** (wanted in v1, can slip) ·
 - R6 (Must) - The engine shall use a tagged release of `isomancy-math` and make
   it available through the facade. The workspace shall build only one copy, so
   all crates share the same types. The library's features are defined in the
-  [math PRD](https://github.com/isomancy-project/math/blob/master/docs/PRD.md#6-requirements).
+  [math
+  PRD](https://github.com/isomancy-project/math/blob/master/docs/PRD.md#6-requirements).
 
 ### Physics
 

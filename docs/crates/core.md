@@ -1,6 +1,7 @@
-# Crate Charter - `isomancy-core` (the layer-0 *core*)
+# Charter - `isomancy-core` (the layer-0 *core*)
 
-**Status:** Draft · **Date:** 2026-07-18 · Part of [architecture.md](../architecture.md)
+**Status:** Draft · **Date:** 2026-07-18 · Part of
+[architecture.md](../architecture.md)
 
 > A crate charter is a half-page design note, **not** a PRD. It captures a
 > crate's one job, its public surface, its dependency rules, and what's out of
@@ -12,8 +13,8 @@
 re-exports it as `isomancy::core` (workspace layout:
 [architecture.md](../architecture.md#the-workspace)). The ergonomic `core` name
 is free only as a re-exported *path segment* - a top-level crate literally named
-`core` would clash with the standard library. (Inside the crate's own integration
-tests it is named `isomancy_core`.) "Core" below refers to this layer.
+`core` would clash with the standard library. (Its doctests name it
+`isomancy_core`.) "Core" below refers to this layer.
 
 ## Responsibility (the one job)
 
@@ -52,12 +53,12 @@ types come from
     `len()` / `is_empty()`.
   - `insert<T>(Entity, T) -> Option<T>`, `remove<T>(Entity) -> Option<T>`,
     `get<T>` / `get_mut<T>`, `contains<T>`. All no-op/`None` on a dead handle.
-  - `query<T>()` / `query_mut<T>()` - iterate `(Entity, &T)` / `(Entity, &mut T)`
-    over live entities that have a `T`. **Single-component in v1**; combine with
-    `get` for others. Tuple/multi-component queries deferred until a system needs
-    one.
-- `Component` - a marker trait, **blanket-implemented** for every `'static` type,
-  so game data types are storable without writing `impl Component`.
+  - `query<T>()` / `query_mut<T>()` - iterate `(Entity, &T)` / `(Entity, &mut
+    T)` over live entities that have a `T`. **Single-component in v1**; combine
+    with `get` for others. Tuple/multi-component queries deferred until a system
+    needs one.
+- `Component` - a marker trait, **blanket-implemented** for every `'static`
+  type, so game data types are storable without writing `impl Component`.
 - `System` - a `type System = fn(&mut World)` alias; systems are plain functions
   (no scheduler in v1). A system needing more inputs just takes more parameters.
 - Component storage - internal: one `Vec<Option<T>>` per component type behind a
@@ -72,9 +73,9 @@ types come from
   `delta`/`elapsed` (`Duration`) plus `_secs` (`f32`) convenience getters.
 - `FixedTimestep` - the **fixed**-timestep accumulator (resolves C4). `from_hz`
   / `new`; `accumulate(dt)` soaks up a frame's variable time (clamped at
-  `max_accumulated` to bound the "spiral of death"); `step() -> Option<Duration>`
-  drains one fixed step at a time; `alpha()` gives the leftover fraction in
-  `[0, 1)` for render interpolation.
+  `max_accumulated` to bound the "spiral of death"); `step() ->
+  Option<Duration>` drains one fixed step at a time; `alpha()` gives the
+  leftover fraction in `[0, 1)` for render interpolation.
 - Used together (`app` owns the loop): accumulate the `Clock` delta, drain
   `step()`s into fixed physics/logic updates, render with `alpha()`.
 - `Timer` / `TimerMode` - a **poll-based** countdown (`once` / `repeating`).
@@ -111,9 +112,9 @@ types come from
   [separate project](../architecture.md#math-is-a-separate-project), instead of
   `glam` or a module in `core`.
 - **C2 - Component storage: `Vec<Option<T>>` vs. sparse set?** **Implemented as
-  `Vec<Option<T>>`** (per-type, type-erased map). Kept behind `World`'s API, so a
-  sparse set can replace it later without touching callers. Revisit if density or
-  iteration cost demands it.
+  `Vec<Option<T>>`** (per-type, type-erased map). Kept behind `World`'s API, so
+  a sparse set can replace it later without touching callers. Revisit if density
+  or iteration cost demands it.
 - **C3 - Does `World` hold global resources/singletons**, or only entities?
   Defer; add if needed.
 - **C4 - Fixed vs. variable timestep ([PRD Q3](../PRD.md#9-open-questions),

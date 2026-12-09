@@ -5,14 +5,14 @@
 //! pipelines, shaders, textures, samplers, and the per-frame render pass - so no
 //! other crate needs to know `wgpu` exists.
 //!
-//! `isomancy-app` (layer 3) owns the `winit` event loop and the window; it hands the
-//! window to [`Renderer::new`], then calls [`Renderer::resize`] and
+//! `isomancy-app` (layer 3) owns the `winit` event loop and the window; it hands
+//! the window to [`Renderer::new`], then calls [`Renderer::resize`] and
 //! [`Renderer::render`] in response to events (architecture rule 5). Each frame
 //! it passes the [`isomancy_core::ecs::World`] and a [`Camera`]; the renderer
 //! reads the drawables (entities with a [`Shape`], positioned by a
-//! [`WorldPoint`], optionally yawed by a [`Facing`]) and draws each as a flat-shaded 3D mesh. A per-actor
-//! [`Visibility`] policy drives the see-through ghost pass; occlusion itself is
-//! resolved by a depth buffer.
+//! [`WorldPoint`], optionally yawed by a [`Facing`]) and draws each as a
+//! flat-shaded 3D mesh. A per-actor [`Visibility`] policy drives the
+//! see-through ghost pass; occlusion itself is resolved by a depth buffer.
 //!
 //! Today this covers **M1** (open a window, initialize `wgpu`, clear the frame)
 //! through the **pre-physics 3D-meshes** milestone (flat-shaded 3D primitives -

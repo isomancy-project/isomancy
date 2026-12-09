@@ -1,6 +1,6 @@
-//! Integration tests for `isomancy-core::ecs` (R16: each engine crate carries its own).
+//! Tests for the ECS: spawning, despawning, components and queries.
 
-use isomancy_core::ecs::{Entity, World};
+use super::{Entity, World};
 
 // Plain data types double as components thanks to the blanket `Component` impl.
 #[derive(Debug, PartialEq, Clone, Copy)]

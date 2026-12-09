@@ -1,6 +1,7 @@
 # Charter - the `assets` subsystem (`isomancy::subsys::assets`)
 
-**Status:** Draft · **Date:** 2026-07-21 · Part of [architecture.md](../architecture.md)
+**Status:** Draft · **Date:** 2026-07-21 · Part of
+[architecture.md](../architecture.md)
 
 > A crate charter is a half-page design note, **not** a PRD. It captures a
 > crate's one job, its public surface, its dependency rules, and what's out of
@@ -9,7 +10,7 @@
 
 **Layout.** `assets` is a module of the layer-1 crate `isomancy-subsys` (at
 `subsys/`, module `subsys/src/assets/`), re-exported by the facade as
-`isomancy::subsys::assets`; its integration tests name the crate
+`isomancy::subsys::assets`; its doctests name the crate
 `isomancy_subsys`. As a layer-1 subsystem it may depend on `core` and nothing
 else internal, and nothing sideways (layout and rules:
 [architecture.md](../architecture.md#the-workspace)).
@@ -21,8 +22,8 @@ decoding boundary between files and the rest of the engine. It was built
 just-in-time for milestone 2 ("first sprite"), which needed one thing - decoded
 sprite pixels to upload to the GPU. **The renderer no longer consumes `Image`:**
 its move to flat-shaded 3D meshes (pre-physics) dropped the tile texture, so
-`Image` currently has no live consumer. It stays because the loader is correct and
-its next consumer is near - textured **sprites** (R1) and level loading
+`Image` currently has no live consumer. It stays because the loader is correct
+and its next consumer is near - textured **sprites** (R1) and level loading
 (R13). So today the crate still does exactly image decode and no more.
 
 The load-bearing design line: **`assets` never touches `wgpu`.** Layer 1 hands
@@ -66,7 +67,8 @@ GPU present.
 - **Internal:** *none yet.* Minimal image loading needs nothing from `core`.
   `isomancy-core` will be added the moment a real consumer appears - e.g. level
   loading that references entities/components, or a handle type shared with the
-  renderer. Declaring the dependency before it is used would just be dead weight.
+  renderer. Declaring the dependency before it is used would just be dead
+  weight.
 - **External (v1):** `image`, pinned in `[workspace.dependencies]` with
   **`default-features = false, features = ["png"]`** - sprites are PNG, and the
   PNG-only build stays lean. Add formats to `features` when a game needs them.
@@ -89,7 +91,8 @@ GPU present.
 
 - Any GPU upload or resource creation (renderer's job).
 - An asset *manager* / cache / handle registry / hot-reload - add only when more
-  than a couple of assets and a real reuse story exist; premature for one sprite.
+  than a couple of assets and a real reuse story exist; premature for one
+  sprite.
 - Shaders as assets. How fonts and sounds are loaded is decided with
   [Q9](../PRD.md#9-open-questions).
 - Async / background loading - synchronous `load` is fine at this scale.

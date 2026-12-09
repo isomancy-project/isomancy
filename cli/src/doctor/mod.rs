@@ -13,6 +13,7 @@ use std::{
 use cargo_metadata::{semver::Version, Metadata, Package};
 
 use crate::project::{find_package, load, named, uses_own_setup};
+use crate::release::tool_version;
 
 /// The advice for a directory that is not inside a game.
 const NOT_A_GAME: &str = "run doctor inside a game, or create one with 'isomancy new <name>'";
@@ -143,7 +144,7 @@ fn find_isomancy(metadata: &Metadata) -> Result<&Package, String> {
 /// Fails if this tool is older than the game's engine. A newer tool is only reported.
 fn check_cli(game: &Game) -> Status {
     let engine = &game.isomancy.version;
-    let cli = Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo checks package versions");
+    let cli = tool_version();
     let message = format!(
         "isomancy {cli} is older than the game's engine {engine}; update isomancy, \
          then run doctor again"

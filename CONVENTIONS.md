@@ -30,7 +30,8 @@ point is "short and obvious", not a linter game.
 ## Naming
 
 - **Descriptive and intention-revealing.** A reader should infer purpose from
-  the name without chasing the definition. Prefer `remaining_cooldown` over `rc`.
+  the name without chasing the definition. Prefer `remaining_cooldown` over
+  `rc`.
 - **Standard Rust casing:** `snake_case` for functions/variables/modules,
   `UpperCamelCase` for types/traits, `SCREAMING_SNAKE_CASE` for consts/statics.
 - **Booleans read as predicates:** `is_alive`, `has_component`, `should_wrap`.
@@ -52,9 +53,7 @@ point is "short and obvious", not a linter game.
 - **Tests sit beside the code they test.** Put a module's code in
   `src/<module>/mod.rs` and its tests in `src/<module>/tests.rs`, and end
   `mod.rs` with `#[cfg(test)] mod tests;`. Tests for the crate root go in
-  `src/tests.rs`. Test behaviour and edge cases, not just the happy path. The
-  tests still in `core/tests/` and `subsys/tests/` have not been moved yet; put
-  new tests beside the code.
+  `src/tests.rs`. Test behaviour and edge cases, not just the happy path.
 
 ## Documentation & Markdown
 

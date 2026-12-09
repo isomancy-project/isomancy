@@ -1,6 +1,7 @@
 # Charter - `isomancy-app` (the layer-3 *app runner*)
 
-**Status:** Draft · **Date:** 2026-12-01 · Part of [architecture.md](../architecture.md)
+**Status:** Draft · **Date:** 2026-12-01 · Part of
+[architecture.md](../architecture.md)
 
 > A crate charter is a half-page design note, **not** a PRD. It is expected to
 > change as the crate is built and its consumers reveal what they need.
@@ -42,8 +43,8 @@ The game receives a `Context` (the `World`, the `Camera` and the `InputState`).
 
 - **Built:** `Game`, `Context`, `run` and `AppError` in
   [app/src/lib.rs](../../app/src/lib.rs), and the private event handler in
-  [app/src/runner/mod.rs](../../app/src/runner/mod.rs). The tests cover the parts
-  that need no window, GPU or event loop.
+  [app/src/runner/mod.rs](../../app/src/runner/mod.rs). The tests cover the
+  parts that need no window, GPU or event loop.
 - **Used by:** games, such as the
   [sample game](https://github.com/isomancy-project/sample), which implement
   `Game`. They do not need `winit`.

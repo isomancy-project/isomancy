@@ -2,9 +2,7 @@
     // Cargo's unit of work is the crate (package), not the file. The "current
     // crate" tasks below run cargo with `cwd` set to the open file's directory;
     // Cargo then auto-selects the enclosing workspace member, so these need no
-    // hardcoded crate names and survive crate renames. The "current test-file"
-    // task is the one true per-file target, since each integration-test file is
-    // its own test target (named after the file, e.g. time-test.rs -> time-test).
+    // hardcoded crate names and survive crate renames.
     "version": "2.0.0",
     "type": "shell",
     "problemMatcher": "$rustc",
@@ -58,10 +56,9 @@
             "problemMatcher": "$rustc"
         },
         {
-            // A src/ module (math.rs, time.rs, ...) can't be linted alone - it's
+            // A src/ module (time/mod.rs, ...) can't be linted alone - it's
             // part of the lib target. This lints that whole library (all its
             // modules), which is the finest granularity available for src/ code.
-            // For a tests/ file instead, add `--test ${fileBasenameNoExtension}`.
             "label": "clippy (current lib)",
             "command": "cargo clippy --lib --no-deps",
             "options": { "cwd": "${fileDirname}" },
@@ -78,13 +75,6 @@
         {
             "label": "test (current crate)",
             "command": "cargo test",
-            "options": { "cwd": "${fileDirname}" },
-            "group": "test",
-            "problemMatcher": "$rustc"
-        },
-        {
-            "label": "test (current test-file)",
-            "command": "cargo test --test ${fileBasenameNoExtension}",
             "options": { "cwd": "${fileDirname}" },
             "group": "test",
             "problemMatcher": "$rustc"

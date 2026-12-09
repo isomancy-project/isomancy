@@ -76,3 +76,8 @@ fn an_unreachable_repository_is_an_error() {
     let err = fetch_versions(&url).unwrap_err();
     assert!(err.contains(&format!("{}", dir.path().display())), "{err}");
 }
+
+#[test]
+fn tool_version_is_the_package_version() {
+    assert_eq!(tool_version().to_string(), env!("CARGO_PKG_VERSION"));
+}

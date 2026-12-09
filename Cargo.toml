@@ -1,6 +1,6 @@
 [package]
 name = "isomancy"
-description = "A 2D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
+description = "A 2.5D isometric, hex-grid game engine on wgpu + winit - umbrella facade."
 version.workspace = true
 edition.workspace = true
 repository.workspace = true

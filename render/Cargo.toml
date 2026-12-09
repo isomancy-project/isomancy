@@ -2,7 +2,9 @@
 name = "isomancy-renderer"
 version.workspace = true
 edition.workspace = true
-description = "Isomancy engine, layer 2: the wgpu renderer (surface, sprites, tilemap)."
+rust-version.workspace = true
+repository.workspace = true
+description = "Isomancy engine, layer 2: the wgpu renderer (surface, 3D meshes, camera)."
 
 # Layer 2 may depend on `core` (ECS), `isomancy-math`, `isomancy-setup` and the
 # layer-1 subsystems. Never on `app`, a game or the facade.

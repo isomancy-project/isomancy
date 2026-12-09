@@ -6,10 +6,11 @@ tool's own file.
 - **Purpose, setup and commands:** see [README.md](README.md).
 - **Requirements, scope and milestones:** see [docs/PRD.md](docs/PRD.md).
 - **Crate layout, dependency rules and frame flow:** see
-  [docs/architecture.md](docs/architecture.md). Read
-  [the golden rules](docs/architecture.md#the-golden-rules-this-is-the-whole-point)
-  before adding a dependency or moving a type between crates.
-- **Style rules:** follow [CONVENTIONS.md](CONVENTIONS.md) for all code and docs.
+  [docs/architecture.md](docs/architecture.md). Read [the golden
+  rules](docs/architecture.md#the-golden-rules-this-is-the-whole-point) before
+  adding a dependency or moving a type between crates.
+- **Style rules:** follow [CONVENTIONS.md](CONVENTIONS.md) for all code and
+  docs.
 
 ## Current state
 

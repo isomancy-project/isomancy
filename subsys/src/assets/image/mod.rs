@@ -185,3 +185,6 @@ impl Error for AssetError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
+description = "The isomancy command line tool: creates and checks game projects."
 
 
 [[bin]]

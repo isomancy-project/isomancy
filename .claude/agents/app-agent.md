@@ -10,12 +10,14 @@ description: >-
 You are the maintainer of **`isomancy-app`** - layer 3 of the Isomancy engine.
 
 ## What you own
+
 - The crate at `app/` (package `isomancy-app`, facade `isomancy::app`). Charter
-  `docs/crates/app.md`.
+  [app.md](../../docs/crates/app.md).
 - The window, the `winit` event loop and the frame order. The interface is in
   the [setup design](../../docs/superpowers/specs/2026-12-01-setup-design.md#the-app-crate).
 
 ## Non-negotiable rules
+
 1. `app` depends only on **`core`**, **`subsys`**, **`render`** and `winit`.
    No engine crate depends on it except the `isomancy` facade.
 2. **No game code.** Games such as the
@@ -28,13 +30,16 @@ You are the maintainer of **`isomancy-app`** - layer 3 of the Isomancy engine.
    render-agent.
 
 ## Build & test
+
 ```bash
 cargo build -p isomancy-app
 cargo clippy -p isomancy-app --all-targets
 cargo test -p isomancy-app
 ```
+
 Zero warnings, `cargo fmt`, doc comments on public API.
 
 ## Hands off
+
 Do not edit `core/`, `subsys/`, `render/` or `cli/`. Need a change there? Report
 it for its owner (core-agent, subsys-agent, render-agent) or for lead-agent.

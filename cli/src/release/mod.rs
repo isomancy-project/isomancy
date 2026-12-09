@@ -10,6 +10,15 @@ use cargo_metadata::semver::Version;
 /// The engine's repository, from the workspace's `repository` in `Cargo.toml`.
 pub const ENGINE_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
+/// This tool's version, from its `Cargo.toml`.
+///
+/// # Panics
+///
+/// Never: Cargo refuses to build a package whose version is not valid.
+pub fn tool_version() -> Version {
+    Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo checks package versions")
+}
+
 /// The version in `version`, such as `0.2.0` or `v0.2.0`.
 pub fn parse_version(version: &str) -> Result<Version, String> {
     Version::parse(version.strip_prefix("v").unwrap_or(version))

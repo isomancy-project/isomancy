@@ -1,6 +1,7 @@
 # Charter - the `cli` tool (`isomancy-cli`)
 
-**Status:** Draft · **Date:** 2026-12-01 · Part of [architecture.md](../architecture.md)
+**Status:** Draft · **Date:** 2026-12-01 · Part of
+[architecture.md](../architecture.md)
 
 > A crate charter is a half-page design note, **not** a PRD. It is expected to
 > change as the tool is built.
@@ -20,16 +21,18 @@ commands:
 
 - `isomancy new <name>` makes a game that depends on the engine and has its own
   copy of `isomancy-setup`, so the game can change the setup. The steps, the
-  engine source and the checks are in the
-  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
+  engine source and the checks are in the [setup
+  design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-new-name---engine-path-path).
 - `isomancy init` makes the same game in the current directory, and keeps the
-  files that are already there. The differences from `new` are in the
-  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-init---engine-path-path).
+  files that are already there. The differences from `new` are in the [setup
+  design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-init---engine-path-path).
 - `isomancy doctor` checks a game and the tools it needs. The checks are in the
-  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-doctor).
+  [setup
+  design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-doctor).
 - `isomancy update [version]` replaces the installed `isomancy` with a release
   of the engine. It never changes a game. How it picks the release is in the
-  [setup design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-update-version).
+  [setup
+  design](../superpowers/specs/2026-12-01-setup-design.md#isomancy-update-version).
 
 Templates for `Cargo.toml`, `src/main.rs` and `README.md` are in
 `cli/src/templates/`.
