@@ -29,6 +29,7 @@ mod renderer;
 mod scene;
 
 pub use camera::Camera;
+pub use isomancy_core::{WorldPoint, WorldToWorld, WorldVector};
 use isomancy_math::{Dot, Homogeneous, Matrix, OrthSpace, Space, Transform, Vector};
 use isomancy_setup::WorldSpace;
 pub use renderer::{Renderer, RendererError};
@@ -50,17 +51,6 @@ impl Homogeneous<3> for PixelSpace {}
 
 /// Homogeneous 2D point on the screen.
 pub type PixelPoint = Vector<PixelSpace, 3>;
-
-/// 3D point in the world space.
-pub type WorldPoint = Vector<WorldSpace, 3>;
-
-/// 3D vector in the world space.
-pub type WorldVector = Vector<WorldSpace, 3>;
-
-/// Transformation helper to transform the world space to world space.
-///
-/// This is useful to scale, rotate, and / or translate an object.
-pub type WorldToWorld = Transform<WorldSpace, WorldSpace, 3, 3>;
 
 /// The world-space vector at the orthonormal reference coordinates `(x, y, z)`.
 /// Use it for shapes described in Cartesian coordinates.

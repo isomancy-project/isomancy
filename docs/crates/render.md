@@ -116,10 +116,12 @@ a mesh choice plus a flat linear-RGBA color, lit by the scene's one directional
 light. Its position is the entity's `WorldPoint` component.
 
 **Spaces** - `WorldSpace` comes from `isomancy-setup`, so a game can change it
-(see [architecture.md](../architecture.md#the-setup-crate)). `render` defines
-aliases such as `WorldPoint` and its own spaces, such as `PixelSpace`, using
-`isomancy-math`. Space types used in GPU data must also be `Pod` and
-`Zeroable`. See [lib.rs](../../render/src/lib.rs).
+(see [architecture.md](../architecture.md#the-setup-crate)). `WorldPoint`
+and the other world-space aliases come from
+[`core`](core.md#public-api-surface-sketch---will-evolve). `render` defines its
+own spaces, such as `PixelSpace`, using `isomancy-math`. Space types used in
+GPU data must also be `Pod` and `Zeroable`. See
+[lib.rs](../../render/src/lib.rs).
 
 **`ShapeKind`** - which procedural mesh a drawable is: `HexSlab` (the
 ground/terrain tile, its column height from the position's `z`), `House`,

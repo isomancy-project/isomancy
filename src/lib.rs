@@ -9,7 +9,8 @@
 //!   `[patch]`.
 //! - [`math`] - vectors, matrices and transforms with compile-time checked
 //!   spaces (`isomancy-math`, a separate project).
-//! - [`core`] - layer 0: ECS and timing (`isomancy-core`).
+//! - [`core`] - layer 0: ECS, world-space vectors and timing
+//!   (`isomancy-core`).
 //! - [`subsys`] - layer 1: engine subsystems; today `assets` (image decoding)
 //!   and `input`, later `physics` and `persistence` (`isomancy-subsys`).
 //! - [`render`] - layer 2: `wgpu` drawing - flat-shaded 3D meshes seen through

@@ -9,8 +9,8 @@
 > what they actually need.
 
 **Crate layout.** The layer-0 "core" is a single crate, `isomancy-core` (dir
-`core/`), with one module per concern: `ecs`, `time`; the facade
-re-exports it as `isomancy::core` (workspace layout:
+`core/`), with the modules `ecs` and `time`, plus the world-space aliases at
+the root; the facade re-exports it as `isomancy::core` (workspace layout:
 [architecture.md](../architecture.md#the-workspace)). The ergonomic `core` name
 is free only as a re-exported *path segment* - a top-level crate literally named
 `core` would clash with the standard library. (Its doctests name it
@@ -19,11 +19,13 @@ is free only as a re-exported *path segment* - a top-level crate literally named
 ## Responsibility (the one job)
 
 `isomancy-core` is **layer 0**: the shared vocabulary every other crate speaks.
-It provides two things and nothing more:
+It provides three things and nothing more:
 
 1. **ECS** - entities, components, storage, the `World`, and the notion of
    systems that operate over the world.
-2. **Time** - a clock and the timing primitives a game loop needs (delta time,
+2. **World space** - the vector and transform aliases in the game's
+   `WorldSpace`, which `subsys`, `render` and games all use.
+3. **Time** - a clock and the timing primitives a game loop needs (delta time,
    fixed-timestep accumulator).
 
 If a type is used by two or more other crates, it probably belongs here. Math
@@ -65,6 +67,17 @@ types come from
   type-erased `HashMap<TypeId, Box<dyn AnyStorage>>` (C2), indexed by entity
   index; swappable for a sparse set later without changing the API.
 
+**World space** (at the crate root)
+
+- `WorldPoint`, `WorldVector` - `Vector<WorldSpace, 3>`.
+- `WorldToWorld` - `Transform<WorldSpace, WorldSpace, 3, 3>`, to scale or
+  rotate within the world space.
+- Games reach them as `isomancy::core::{WorldPoint, WorldVector,
+  WorldToWorld}`.
+- Spaces that belong to one crate, such as `render`'s `PixelSpace`, stay in
+  that crate. See the [meshes
+  design](../superpowers/specs/2026-12-09-meshes-design.md#world-vectors).
+
 **Time** (`core::time`, implemented)
 
 - `Clock` - the **variable**-timestep source. `tick()` reads the wall clock and
@@ -89,8 +102,10 @@ types come from
 
 - **Internal:** none. `core` sits at layer 0 and must never depend on another
   workspace crate (architecture rule 1).
-- **External:** none. `serde` (derive) for components may be added once
-  `persistence` needs it.
+- **External:** `isomancy-math` and `isomancy-setup`, the separate projects
+  for math and the `WorldSpace` (they are not workspace crates, so rule 1
+  holds). `serde` (derive) for components may be added once `persistence`
+  needs it.
 
 ## In scope (v1)
 

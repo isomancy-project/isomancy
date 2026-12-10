@@ -27,7 +27,7 @@ lives (and vice versa).
 isomancy/                    (Cargo workspace root = the `isomancy` facade crate)
 ├─ Cargo.toml                [workspace] + [package] isomancy
 ├─ src/lib.rs                facade: re-exports the engine crates and isomancy-math
-├─ core/                     layer 0 - isomancy-core: ECS, time
+├─ core/                     layer 0 - isomancy-core: ECS, world space, time
 ├─ subsys/                   layer 1 - isomancy-subsys: one module per subsystem  [J-I-T]
 │  └─ src/
 │     ├─ assets/               asset + level-data loading   (isomancy::subsys::assets)
@@ -97,6 +97,8 @@ graph TD
     isomancy --> math
     isomancy --> setup
 
+    core --> math
+    core --> setup
     renderer --> core
     renderer --> math
     renderer --> setup
@@ -119,7 +121,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 
 | Layer | Dir | Crate | May depend on (internal) | Key external deps |
 | ----- | --- | ----- | ------------------------ | ----------------- |
-| 0 - Foundation | `core/` | `isomancy-core` | *(nothing internal)* | none (`serde` for component derives later) |
+| 0 - Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `isomancy-math`, `isomancy-setup` (`serde` for component derives later) |
 | 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
 | 2 - Rendering | `render/` | `isomancy-renderer` | `core` | `isomancy-math`, `isomancy-setup`, `wgpu`, `winit`, `pollster`, `bytemuck` |
 | - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math`, `isomancy-setup` |
@@ -129,8 +131,8 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 ## The golden rules (this is the whole point)
 
 1. **`core` depends on no internal crate.** It is the shared vocabulary
-   (entities, components, time). Everything points *toward* it. Math types come
-   from [`isomancy-math`](#math-is-a-separate-project).
+   (entities, components, world space, time). Everything points *toward* it.
+   Math types come from [`isomancy-math`](#math-is-a-separate-project).
 2. **Nothing depends on a game.** Games are leaves. If an engine crate ever
    needs something from a game, that thing belongs in an engine crate instead.
    Likewise, no engine crate depends on `app`, except the facade.

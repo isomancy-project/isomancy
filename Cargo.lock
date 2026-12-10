@@ -822,6 +822,10 @@ dependencies = [
 [[package]]
 name = "isomancy-core"
 version = "0.2.0"
+dependencies = [
+ "isomancy-math",
+ "isomancy-setup",
+]
 
 [[package]]
 name = "isomancy-math"
