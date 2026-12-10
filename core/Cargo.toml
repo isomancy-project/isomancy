@@ -4,7 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "Isomancy engine, layer 0: ECS and timing."
+description = "Isomancy engine, layer 0: ECS, world space and timing."
 
 [lints]
 workspace = true
+
+[dependencies]
+isomancy-math.workspace = true
+isomancy-setup.workspace = true
