@@ -38,7 +38,7 @@ changes before `isomancy convert` works.
 | Where CPU meshes live | A new `subsys::mesh` module | `render`, which games cannot use without a GPU (R34); `core` |
 | How an entity picks a mesh | A `MeshId` from a `Meshes` store | A `Mesh` component per entity, which loses instancing; names |
 | Where conversion runs | On the CPU, one file per worker thread | On the GPU, where reading the OBJ text still dominates, and the upload and read-back cost more than the transform saves |
-| Where `WorldPoint` and `WorldVector` live | `core`, re-exported as `isomancy::{WorldPoint, WorldVector}` | `subsys` or `render`, which other layers would reach into; `isomancy-setup`, whose items games choose |
+| Where `WorldPoint`, `WorldVector` and `WorldToWorld` live | `core`, at its root, so games use `isomancy::core::WorldPoint` | `subsys` or `render`, which other layers would reach into; `isomancy-setup`, whose items games choose |
 
 The OBJ parser fits the learning goal and needs no new dependency. The
 generated converter needs no files in the project, so existing projects can use
@@ -52,8 +52,9 @@ script would otherwise compile `wgpu`.
 from `render` to `core`, the shared vocabulary. `core` gains `isomancy-math` and
 `isomancy-setup`, which are separate projects, so [rule
 1](../../architecture.md#the-golden-rules-this-is-the-whole-point) still holds.
-The facade re-exports the two vector types at its root as the one path for
-games. `render` stops re-exporting them with its other breaking changes.
+`core` re-exports all three at its root, and games reach them through the
+facade's `isomancy::core`, like the rest of `core`. They stay together in one
+crate. `render` stops re-exporting them with its other breaking changes.
 `PixelSpace` and `PixelPoint` stay in `render`, because only the screen uses
 them.
 
