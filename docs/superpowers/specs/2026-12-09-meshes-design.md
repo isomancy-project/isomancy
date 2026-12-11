@@ -66,13 +66,18 @@ the other subsystems, `mesh` uses no other subsystem.
 
 - **`Mesh`:** vertices with a position and a normal in `WorldSpace`, and `u32`
   indices, three per triangle, counter-clockwise seen from outside. A mesh's
-  origin is the point that sits on its entity's position.
+  origin is the point that sits on its entity's position. Its fields are
+  private, so every mesh stays valid and small enough for one GPU buffer.
+  Games change its vertices in place (R31), and replace it to change its
+  triangles.
 - **`Meshes`:** the store that games add meshes to. `add` returns a `MeshId`.
   `get_mut` counts a change, so the renderer uploads the mesh again. Meshes are
   never removed in this milestone.
 - **Tools (R32):** building a mesh from triangles with flat or smooth normals,
   joining meshes, filling a loop and extruding a footprint. These are the
-  private helpers in `render/src/mesh` today, made public.
+  private helpers in `render/src/mesh` today, made public. They change a mesh
+  in place or return it, for chaining, and return an error instead of
+  panicking. Loops that touch at a point are extruded as separate walls.
 - **Shapes (R33):** a sphere, a cylinder and a prism with any footprint. Shapes
   are described in reference coordinates and converted to `WorldSpace` when
   they are built, so they fit every basis.
@@ -82,6 +87,9 @@ the other subsystems, `mesh` uses no other subsystem.
 ## Changes in `render`
 
 - `Shape` becomes `Shape { mesh: MeshId, color }`. `ShapeKind` is removed.
+- An optional `MeshTransform` scales, shears or mirrors a mesh per entity, so
+  one uploaded mesh serves every size. Each instance carries a normal matrix,
+  so normals stay perpendicular to their faces.
 - `Renderer::render` also takes `&Meshes`. It uploads new meshes and meshes that
   changed since the last frame, and skips entities whose `MeshId` it does not
   know.
