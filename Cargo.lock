@@ -863,7 +863,11 @@ dependencies = [
 name = "isomancy-subsys"
 version = "0.2.0"
 dependencies = [
+ "bytemuck",
  "image",
+ "isomancy-core",
+ "isomancy-math",
+ "isomancy-setup",
  "winit",
 ]
 
