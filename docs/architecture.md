@@ -32,6 +32,7 @@ isomancy/                    (Cargo workspace root = the `isomancy` facade crate
 │  └─ src/
 │     ├─ assets/               asset + level-data loading   (isomancy::subsys::assets)
 │     ├─ input/                winit events → input state   (…::subsys::input)
+│     ├─ mesh/                 CPU meshes, tools, shapes    (…::subsys::mesh)
 │     ├─ physics/              dynamics + collision         (…::subsys::physics)
 │     └─ persistence/          save/load (serialize world)  (…::subsys::persistence)
 ├─ render/                   layer 2 - isomancy-renderer: wgpu; 3D meshes + camera
@@ -84,7 +85,7 @@ graph TD
     isomancy[isomancy #40;facade#41;]
     app[app]
     renderer[render]
-    subsys[subsys #40;assets, input, physics, persistence#41;]
+    subsys[subsys #40;assets, input, mesh, physics, persistence#41;]
     core[core]
     math[isomancy-math #40;separate project#41;]
     setup[isomancy-setup #40;separate project#41;]
@@ -106,9 +107,11 @@ graph TD
     app --> subsys
     app --> core
     subsys --> core
+    subsys --> math
+    subsys --> setup
 ```
 
-The subsystems (`assets`, `input`, `physics`, `persistence`) are **modules of
+The subsystems (`assets`, `input`, `mesh`, `physics`, `persistence`) are **modules of
 the single `isomancy-subsys` crate**, so at the crate-dependency level they are
 one node. Within it they still must not depend sideways on one another (rule 4
 below) - but since they now share a crate, the compiler no longer enforces that;
@@ -122,7 +125,7 @@ short path (`isomancy::core`, `isomancy::render`, …). The dir is the layer nam
 | Layer | Dir | Crate | May depend on (internal) | Key external deps |
 | ----- | --- | ----- | ------------------------ | ----------------- |
 | 0 - Foundation | `core/` | `isomancy-core` | *(nothing internal)* | `isomancy-math`, `isomancy-setup` (`serde` for component derives later) |
-| 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `serde` + a format crate (persistence) |
+| 1 - Subsystems | `subsys/` | `isomancy-subsys` | `core` | `image` (assets), `winit` (input), `isomancy-math`, `isomancy-setup`, `bytemuck` (mesh), `serde` + a format crate (persistence) |
 | 2 - Rendering | `render/` | `isomancy-renderer` | `core` | `isomancy-math`, `isomancy-setup`, `wgpu`, `winit`, `pollster`, `bytemuck` |
 | - Facade | `./` (root) | `isomancy` | *all engine crates* | `isomancy-math`, `isomancy-setup` |
 | 3 - App runner | `app/` | `isomancy-app` | `core`, `subsys`, `render` | `winit` (owns the event loop and window) |
