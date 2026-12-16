@@ -1,12 +1,20 @@
-//! Renders offscreen through the real pipelines, because the lighting and the
-//! ghosts only exist on the GPU.
+//! Tests for gathering the drawables, which run anywhere, and for drawing them.
+//! The drawing tests render offscreen through the real pipelines, because the
+//! lighting and the ghosts only exist on the GPU.
 //!
-//! These tests need a GPU adapter (a software one will do), so they are ignored
-//! by default: `cargo test -p isomancy-renderer -- --ignored`.
+//! The drawing tests need a GPU adapter (a software one will do), so they are
+//! ignored by default: `cargo test -p isomancy-renderer -- --ignored`.
+//!
+//! Positions, lengths and angles are given in reference coordinates, so the
+//! tests describe the same scene for every basis.
 
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6};
 use std::sync::LazyLock;
 
+use isomancy_core::ecs::Entity;
+use isomancy_math::consts::FRAC_2_SQRT_3;
 use isomancy_math::{OrthSpace, Transform, Vector};
+use isomancy_subsys::mesh::{fill_loop, from_reference, shapes, BuildError, Mesh, MeshId, Meshes};
 
 use super::*;
 use crate::camera::{Camera, CameraGpu};
@@ -22,9 +30,234 @@ const SIZE: u32 = 256;
 
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+const EPS: f32 = 1e-5;
+
 fn to_reference(v: &WorldVector) -> Reference {
     Transform::<WorldSpace, OrthSpace<3>, 3, 3>::new(Matrix::IDENTITY).dot(v)
 }
+
+#[track_caller]
+fn assert_close(expected: Reference, actual: Reference) {
+    let distance = (actual - expected).length();
+    assert!(
+        distance < EPS,
+        "expected {expected:?}, got {actual:?}, {distance} apart"
+    );
+}
+
+// The meshes. A game builds its own with the engine's tools, so the tests do
+// the same.
+
+/// The radius of [`Model::Sphere`].
+const SPHERE_RADIUS: f32 = 0.5;
+
+/// The meshes the tests draw. Each rests on the ground at its origin.
+#[derive(Clone, Copy, Debug)]
+enum Model {
+    /// The actor body: an upright hexagonal prism 0.35 across and 0.8 tall.
+    Actor,
+    /// A hexagonal ground tile, `height` tall. Tiles 1 apart share a side.
+    Slab(f32),
+    /// A hexagonal body under a roof that overhangs it, so that it can hide
+    /// parts of itself.
+    House,
+    Cylinder,
+    Sphere,
+    /// A flat arrow toward `+x`, so that a [`Facing`] aims it.
+    Marker,
+}
+
+impl Model {
+    fn mesh(self) -> Mesh {
+        let mesh = match self {
+            Model::Actor => shapes::prism(&hexagon(0.175), 0.8, 0.0),
+            Model::Slab(height) => shapes::prism(&hexagon(0.5), height, 0.0),
+            Model::House => house(),
+            Model::Cylinder => shapes::cylinder(0.4, 1.0, 24),
+            Model::Sphere => shapes::sphere(SPHERE_RADIUS, 3),
+            Model::Marker => marker(),
+        };
+        mesh.expect("the test meshes are valid")
+    }
+}
+
+/// A filled hexagon with the `inradius`, whose sides face `±x`, so that
+/// hexagons 1 apart along `x` share a side.
+fn hexagon(inradius: f32) -> Mesh {
+    shapes::regular_polygon(6, inradius * FRAC_2_SQRT_3, FRAC_PI_6)
+        .expect("a hexagon is a valid polygon")
+}
+
+/// A body 0.8 across and 1 tall, under a roof 1 across whose top is at 1.15.
+fn house() -> Result<Mesh, BuildError> {
+    let mut house = shapes::prism(&hexagon(0.4), 1.0, 0.0)?;
+    let eave_radius = 0.5 * FRAC_2_SQRT_3;
+    let eaves: Vec<WorldPoint> = (0..6)
+        .map(|i| {
+            let angle = FRAC_PI_6 + i as f32 * FRAC_PI_3;
+            from_reference(eave_radius * angle.cos(), eave_radius * angle.sin(), 1.0)
+        })
+        .collect();
+    let (points, mut underside) = fill_loop(&eaves, from_reference(0.0, 0.0, 1.0));
+    underside.iter_mut().for_each(|t| t.reverse());
+    let (roof_points, roof) = fill_loop(&eaves, from_reference(0.0, 0.0, 1.15));
+    house.extend(&[
+        Mesh::from_triangles(&underside, &points, 0.0)?,
+        Mesh::from_triangles(&roof, &roof_points, 0.0)?,
+    ])?;
+    Ok(house)
+}
+
+/// An arrow 0.75 long and only 0.01 thick. An actor standing on it is then
+/// nearer to the camera wherever the two overlap, apart from a sliver at its
+/// feet.
+fn marker() -> Result<Mesh, BuildError> {
+    let arrow = [
+        from_reference(0.5, 0.0, 0.0),
+        from_reference(-0.25, 0.28, 0.0),
+        from_reference(-0.25, -0.28, 0.0),
+    ];
+    let footprint = Mesh::from_triangles(&[[0, 1, 2]], &arrow, 0.0)?;
+    shapes::prism(&footprint, 0.01, 0.0)
+}
+
+// Gathering the drawables. These tests need no GPU.
+
+/// The point `(0, 0, 0)`.
+fn origin() -> WorldPoint {
+    from_reference(0.0, 0.0, 0.0)
+}
+
+/// A store with one mesh, and its id.
+fn one_mesh() -> (Meshes, MeshId) {
+    let mut meshes = Meshes::new();
+    let id = meshes.add(Model::Actor.mesh());
+    (meshes, id)
+}
+
+/// Spawn an entity at `position` that draws `mesh`.
+fn spawn(world: &mut World, position: WorldPoint, mesh: MeshId) -> Entity {
+    let entity = world.spawn();
+    world.insert(entity, position);
+    world.insert(entity, Shape::new(mesh, [1.0; 4]));
+    entity
+}
+
+/// Scales by `x`, `y` and `z` along the reference axes.
+fn scale(x: f32, y: f32, z: f32) -> WorldToWorld {
+    WorldToWorld::new(Matrix::new([[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, z]]))
+}
+
+/// Where the model matrix `model` puts the mesh point `p`.
+fn apply(model: &Matrix<4, 4>, p: &WorldPoint) -> WorldPoint {
+    let moved = model.dot(&Matrix::new([[p.x(), p.y(), p.z(), 1.0]]));
+    WorldPoint::new(moved[0][0], moved[0][1], moved[0][2])
+}
+
+/// The model matrix of the only drawable in `world`.
+#[track_caller]
+fn only_model(world: &World, meshes: &Meshes) -> Matrix<4, 4> {
+    let drawables = gather_drawables(world, meshes);
+    assert_eq!(1, drawables.len(), "expected one drawable");
+    drawables[0].instance.model
+}
+
+#[test]
+fn unknown_meshes_are_skipped() {
+    let (meshes, known) = one_mesh();
+    let mut larger = Meshes::new();
+    larger.add(Model::Actor.mesh());
+    let unknown = larger.add(Model::Actor.mesh());
+    let mut world = World::new();
+    spawn(&mut world, origin(), unknown);
+    spawn(&mut world, origin(), known);
+
+    let drawables = gather_drawables(&world, &meshes);
+
+    let ids: Vec<MeshId> = drawables.iter().map(|d| d.mesh).collect();
+    assert_eq!(vec![known], ids);
+}
+
+/// R27: the entity's `z` is where the mesh's origin is drawn, with no offset.
+#[test]
+fn the_origin_is_drawn_at_the_position() {
+    let (meshes, id) = one_mesh();
+    let position = WorldPoint::new(1.0, 2.0, 3.0);
+    let mut world = World::new();
+    let entity = spawn(&mut world, position, id);
+    world.insert(entity, Facing(0.7));
+
+    let model = only_model(&world, &meshes);
+
+    assert_eq!(position, apply(&model, &origin()));
+}
+
+#[test]
+fn the_transform_comes_before_facing() {
+    let (meshes, id) = one_mesh();
+    let mut world = World::new();
+    let entity = spawn(&mut world, origin(), id);
+    world.insert(entity, MeshTransform(scale(2.0, 1.0, 1.0)));
+    world.insert(entity, Facing(FRAC_PI_2));
+
+    let model = only_model(&world, &meshes);
+
+    // Facing first would turn the point onto `y` and leave it 1 long.
+    let reached = apply(&model, &from_reference(1.0, 0.0, 0.0));
+    assert_close(Reference::new(0.0, 2.0, 0.0), to_reference(&reached));
+}
+
+#[test]
+fn a_singular_transform_is_skipped() {
+    let (meshes, id) = one_mesh();
+    let mut world = World::new();
+    let entity = spawn(&mut world, origin(), id);
+    world.insert(entity, MeshTransform(scale(0.0, 1.0, 1.0)));
+
+    assert!(gather_drawables(&world, &meshes).is_empty());
+}
+
+#[test]
+fn stretched_normals_stay_perpendicular() {
+    let stretch = scale(2.0, 1.0, 1.0);
+    let normals = normal_matrix(&stretch).expect("a stretch can be inverted");
+    // A face tilted by 45°, spanned by two edges. Stretching the normal like
+    // the face would give (2, 0, 1), which is not perpendicular to (2, 0, -1).
+    let normal = from_reference(1.0, 0.0, 1.0);
+    let edges = [
+        from_reference(0.0, 1.0, 0.0),
+        from_reference(1.0, 0.0, -1.0),
+    ];
+
+    let stretched_normal = normals.dot(&normal);
+
+    assert!(stretched_normal.length() > 0.1, "the normal vanished");
+    for edge in edges {
+        let stretched_edge = to_reference(&stretch.dot(&edge));
+        let cosine = stretched_normal
+            .normalize()
+            .dot(&stretched_edge.normalize());
+        assert!(
+            cosine.abs() < EPS,
+            "the normal is not perpendicular to {stretched_edge:?}: cos = {cosine}"
+        );
+    }
+}
+
+#[test]
+fn a_mirrored_normal_still_points_outward() {
+    let mirror = scale(-1.0, 1.0, 1.0);
+    let normals = normal_matrix(&mirror).expect("a mirror can be inverted");
+    // On a sphere around the origin, a point's outward normal points along it.
+    let point = from_reference(1.0, 1.0, 0.0);
+
+    let mirrored_point = to_reference(&mirror.dot(&point));
+    let mirrored_normal = normals.dot(&point);
+
+    assert_close(mirrored_point.normalize(), mirrored_normal.normalize());
+}
+
+// Drawing. These tests need a GPU.
 
 /// The device all tests share. Tests run in parallel, and opening several devices
 /// at once can crash the Vulkan loader.
@@ -73,15 +306,31 @@ fn extent() -> wgpu::Extent3d {
 }
 
 /// Draw `world` on black and return the RGBA pixels, row by row from the top.
-///
-/// Sets `camera` to the image size first, as the renderer does for the window.
-fn render(world: &World, camera: &mut Camera) -> Image {
+fn render(world: &World, meshes: &Meshes, camera: &mut Camera) -> Image {
+    let mut scene = new_scene(camera);
+    draw_frame(&mut scene, world, meshes, camera)
+}
+
+/// A scene that can draw several frames, so that it keeps its uploaded meshes.
+fn new_scene(camera: &mut Camera) -> ScenePipeline {
+    let (device, queue) = &*GPU;
+    camera.init(device, queue.clone(), (SIZE, SIZE));
+    ScenePipeline::new(device, &surface_config(), camera)
+}
+
+/// Draw one frame of `world` with `scene`, as [`render`] does.
+fn draw_frame(
+    scene: &mut ScenePipeline,
+    world: &World,
+    meshes: &Meshes,
+    camera: &mut Camera,
+) -> Image {
     let (device, queue) = &*GPU;
     camera.update_window_size((SIZE, SIZE));
     let camera_gpu = CameraGpu::new(device);
     let mut scene = ScenePipeline::new(device, &surface_config(), camera_gpu.bind_layout());
     camera_gpu.upload(queue, camera);
-    scene.set_instances(device, queue, world);
+    scene.set_instances(device, queue, world, meshes);
 
     let color = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("test target"),
@@ -150,33 +399,31 @@ fn expected_shade(n: &Reference) -> f32 {
 /// The outward normal where the line of sight through `px` first meets the
 /// sphere around `center`, unless it misses or only grazes the edge.
 fn sphere_normal(camera: &Camera, center: &WorldPoint, px: (f32, f32)) -> Option<Reference> {
-    const RADIUS: f32 = 0.5;
     let (point, ray) = camera.pixel_to_world(px);
     let (offset, ray) = (to_reference(&(point - *center)), to_reference(&ray));
     let along = offset.dot(&ray);
     let distance_squared = offset.length_squared() - along * along;
-    if distance_squared > (0.95 * RADIUS).powi(2) {
+    if distance_squared > (0.95 * SPHERE_RADIUS).powi(2) {
         return None;
     }
-    let toward_viewer = (RADIUS * RADIUS - distance_squared).sqrt() - along;
-    Some((offset + toward_viewer * ray) / RADIUS)
+    let toward_viewer = (SPHERE_RADIUS * SPHERE_RADIUS - distance_squared).sqrt() - along;
+    Some((offset + toward_viewer * ray) / SPHERE_RADIUS)
 }
 
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn sphere_is_lit_by_its_true_normals_at_any_yaw() {
-    let center = WorldPoint::new(0.0, 0.0, surface_height(0.0) + 0.5);
+    let center = from_reference(0.0, 0.0, SPHERE_RADIUS);
     for yaw in [0.0, 1.0, 2.5] {
         let mut world = World::new();
-        let sphere = world.spawn();
-        world.insert(sphere, WorldPoint::new(0.0, 0.0, 0.0));
-        world.insert(sphere, Shape::new(ShapeKind::Sphere, [1.0; 4]));
+        let mut meshes = Meshes::new();
+        let sphere = spawn(&mut world, origin(), meshes.add(Model::Sphere.mesh()));
         world.insert(sphere, Facing(yaw));
         let mut camera = Camera::new();
         camera.look_at(center);
         camera.zoom_by(0.1);
 
-        let pixels = render(&world, &mut camera);
+        let pixels = render(&world, &meshes, &mut camera);
 
         let (mut checked, mut worst) = (0, 0.0_f32);
         for (i, pixel) in (0..SIZE * SIZE).zip(&pixels) {
@@ -193,15 +440,42 @@ fn sphere_is_lit_by_its_true_normals_at_any_yaw() {
     }
 }
 
+#[test]
+#[ignore = "needs a GPU adapter"]
+fn a_changed_mesh_is_drawn_again() {
+    let mut world = World::new();
+    let mut meshes = Meshes::new();
+    let actor = meshes.add(Model::Actor.mesh());
+    spawn(&mut world, origin(), actor);
+    let mut camera = Camera::new();
+    camera.look_at(from_reference(0.0, 0.0, 0.4));
+    camera.zoom_by(0.2);
+    let mut scene = new_scene(&mut camera);
+    let center = (SIZE / 2 * SIZE + SIZE / 2) as usize;
+
+    let before = draw_frame(&mut scene, &world, &meshes, &mut camera);
+    assert!(is_drawn(&before[center]), "the mesh is not at the center");
+
+    let step = from_reference(1.0, 0.0, 0.0);
+    let mesh = meshes.get_mut(actor).expect("the mesh was added");
+    mesh.vertices_mut()
+        .iter_mut()
+        .for_each(|vertex| vertex.position += step);
+    let after = draw_frame(&mut scene, &world, &meshes, &mut camera);
+
+    assert!(!is_drawn(&after[center]), "the old mesh is still drawn");
+    assert!(count_drawn(&after) > 500, "the moved mesh is not drawn");
+}
+
 // Visibility. A scene of ordinary objects in the open is the reference: there,
 // the plain depth test decides which actor is in front. `Always` actors must
 // look the same where they are visible, and be dimmed to `GHOST` behind the
 // (black) walls.
 
-/// A shape with its position and yaw in reference coordinates, and its color.
+/// A model with its position and yaw in reference coordinates, and its color.
 #[derive(Clone, Copy)]
 struct Prop {
-    kind: ShapeKind,
+    model: Model,
     position: [f32; 3],
     yaw: f32,
     color: [f32; 4],
@@ -216,21 +490,24 @@ const WHITE: [f32; 4] = [1.0; 4];
 /// The ghost opacity, as in `scene.wgsl`.
 const GHOST: f32 = 0.3;
 
-const PLAYER: Prop = prop(ShapeKind::Prism, [0.0, 0.0, 0.0], RED);
+/// The height of the ground the actors stand on: the top of a flat tile.
+const GROUND: f32 = 0.25;
+
+const PLAYER: Prop = prop(Model::Actor, [0.0, 0.0, GROUND], RED);
 
 /// Lies under the player and points at the camera.
 const ARROW: Prop = Prop {
-    yaw: -std::f32::consts::FRAC_PI_2,
-    ..prop(ShapeKind::Marker, [0.0, 0.0, 0.0], BLUE)
+    yaw: -FRAC_PI_2,
+    ..prop(Model::Marker, [0.0, 0.0, GROUND], BLUE)
 };
 
 /// Stand close enough to the player to overlap it on screen.
-const NPC_IN_FRONT: Prop = prop(ShapeKind::Prism, [0.1, -0.5, 0.0], GREEN);
-const NPC_BEHIND: Prop = prop(ShapeKind::Prism, [0.1, 0.5, 0.0], GREEN);
+const NPC_IN_FRONT: Prop = prop(Model::Actor, [0.1, -0.5, GROUND], GREEN);
+const NPC_BEHIND: Prop = prop(Model::Actor, [0.1, 0.5, GROUND], GREEN);
 
-const fn prop(kind: ShapeKind, position: [f32; 3], color: [f32; 4]) -> Prop {
+const fn prop(model: Model, position: [f32; 3], color: [f32; 4]) -> Prop {
     Prop {
-        kind,
+        model,
         position,
         yaw: 0.0,
         color,
@@ -239,26 +516,31 @@ const fn prop(kind: ShapeKind, position: [f32; 3], color: [f32; 4]) -> Prop {
 
 /// A tall column in front of the actors, `x` to the right of the player.
 fn wall(x: f32) -> Prop {
-    prop(ShapeKind::HexSlab, [x, -2.0, 6.0], BLACK)
+    prop(Model::Slab(6.25), [x, -2.0, 0.0], BLACK)
 }
 
-/// Render `actors` with `visibility`, plus ordinary `walls`.
+/// Render `actors` with `visibility`, plus ordinary `walls`. Each prop gets
+/// its own mesh.
 fn snapshot(actors: &[Prop], visibility: Visibility, walls: &[Prop]) -> Image {
-    let to_world = Transform::<OrthSpace<3>, WorldSpace, 3, 3>::new(Matrix::IDENTITY);
     let mut world = World::new();
+    let mut meshes = Meshes::new();
     let actors = actors.iter().map(|prop| (prop, visibility));
     let walls = walls.iter().map(|prop| (prop, Visibility::Occludable));
     for (prop, visibility) in actors.chain(walls) {
+        let [x, y, z] = prop.position;
         let entity = world.spawn();
-        world.insert(entity, to_world.dot(&Reference::from(prop.position)));
-        world.insert(entity, Shape::new(prop.kind, prop.color));
+        world.insert(entity, from_reference(x, y, z));
+        world.insert(
+            entity,
+            Shape::new(meshes.add(prop.model.mesh()), prop.color),
+        );
         world.insert(entity, Facing(prop.yaw));
         world.insert(entity, visibility);
     }
     let mut camera = Camera::new();
     camera.look_at(WorldPoint::new(0.0, 0.0, 0.5));
     camera.zoom_by(0.2);
-    render(&world, &mut camera)
+    render(&world, &meshes, &mut camera)
 }
 
 fn is_drawn(pixel: &[u8; 4]) -> bool {
@@ -318,12 +600,12 @@ fn assert_matches_reference(what: &str, actors: &[Prop], walls: &[Prop]) {
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn always_visible_actor_does_not_show_through_itself() {
-    for kind in [ShapeKind::Prism, ShapeKind::House, ShapeKind::Sphere] {
+    for model in [Model::Actor, Model::House, Model::Sphere] {
         let actor = Prop {
             yaw: 0.4,
-            ..prop(kind, [0.0; 3], WHITE)
+            ..prop(model, [0.0, 0.0, GROUND], WHITE)
         };
-        assert_matches_reference(&format!("{kind:?}"), &[actor], &[]);
+        assert_matches_reference(&format!("{model:?}"), &[actor], &[]);
     }
 }
 
@@ -386,9 +668,9 @@ fn arrow_stays_below_the_player_when_it_points_at_the_camera() {
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn ghost_does_not_show_through_a_visible_actor_in_front_of_the_wall() {
-    let front = prop(ShapeKind::HexSlab, [0.0, -1.2, 1.6], RED);
-    let wall = prop(ShapeKind::HexSlab, [0.0, 0.0, 4.0], BLACK);
-    let back = prop(ShapeKind::Cylinder, [0.0, 1.2, 0.0], GREEN);
+    let front = prop(Model::Slab(1.85), [0.0, -1.2, 0.0], RED);
+    let wall = prop(Model::Slab(4.25), [0.0, 0.0, 0.0], BLACK);
+    let back = prop(Model::Cylinder, [0.0, 1.2, GROUND], GREEN);
 
     let front_only = snapshot(&[front], Visibility::Occludable, &[]);
     let back_only = snapshot(&[back], Visibility::Occludable, &[]);
@@ -419,6 +701,6 @@ fn ghosts_at_the_same_depth_are_blended_once() {
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn visible_translucent_actor_gets_no_ghost() {
-    let actor = prop(ShapeKind::Prism, [0.0; 3], [1.0, 1.0, 1.0, 0.5]);
+    let actor = prop(Model::Actor, [0.0, 0.0, GROUND], [1.0, 1.0, 1.0, 0.5]);
     assert_matches_reference("translucent", &[actor], &[]);
 }

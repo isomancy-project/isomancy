@@ -52,6 +52,11 @@ fn games_run_without_a_window() {
 }
 
 #[test]
+fn a_new_context_has_no_meshes() {
+    assert_eq!(0, Context::new().meshes.iter().count());
+}
+
+#[test]
 fn new_can_change_the_world() {
     let mut context = Context::new();
     Counter::new(&mut context);
