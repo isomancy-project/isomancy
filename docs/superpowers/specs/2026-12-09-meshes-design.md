@@ -174,7 +174,10 @@ converted meshes and shapes are shaded alike.
   uses more than one thread, and keeps going after a failed file.
 - **Any basis:** the shape tests also pass with an orthogonal and a doubled hex
   basis, using a patched `isomancy-setup`. This is the check that [milestone
-  6](2026-12-01-setup-design.md#technical-findings) left open.
+  6](2026-12-01-setup-design.md#technical-findings) left open. Result on
+  2026-12-16: all 48 `mesh` tests pass with `Matrix::IDENTITY` and with twice
+  `HexSpace3D::BASIS`. The shapes needed lengths in reference units for this:
+  the default basis hid the bug, because its height axis has unit length.
 - **`render`:** the GPU tests draw meshes from a `Meshes` store, including one
   that changes between two frames.
 - **CLI:** unit tests cover the generated crate and the path checks. Ignored
