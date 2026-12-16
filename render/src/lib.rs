@@ -24,7 +24,6 @@
 #![warn(missing_docs)]
 
 mod camera;
-mod mesh;
 mod renderer;
 mod scene;
 
