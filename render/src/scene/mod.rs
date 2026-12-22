@@ -32,7 +32,7 @@ use isomancy_math::{Dot, Matrix, Rotation3D};
 use wgpu::util::DeviceExt;
 
 use crate::mesh::{self, Vertex};
-use crate::{Camera, WorldPoint, WorldSpace, WorldToWorld, WorldVector};
+use crate::{WorldPoint, WorldSpace, WorldToWorld, WorldVector};
 
 /// Thickness of a flat (`h == 0`) hex slab, in world space units - a thin ground
 /// tile.
@@ -241,9 +241,9 @@ impl ScenePipeline {
     pub(crate) fn new(
         device: &wgpu::Device,
         config: &wgpu::SurfaceConfiguration,
-        camera: &Camera,
+        layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let build = |stage| build_pipeline(device, config, camera.bind_layout(), stage);
+        let build = |stage| build_pipeline(device, config, layout, stage);
         Self {
             world: build(Stage::World),
             actors: build(Stage::Actors),
@@ -279,10 +279,10 @@ impl ScenePipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &FrameTarget<'_>,
-        camera: &Camera,
+        group: &wgpu::BindGroup,
     ) {
-        self.draw_solid(encoder, target, camera);
-        self.draw_ghosts(encoder, target, camera);
+        self.draw_solid(encoder, target, group);
+        self.draw_ghosts(encoder, target, group);
     }
 
     /// Draw everything that is visible, leaving [`ACTOR_VISIBLE`] in the stencil
@@ -291,7 +291,7 @@ impl ScenePipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &FrameTarget<'_>,
-        camera: &Camera,
+        group: &wgpu::BindGroup,
     ) {
         let color_load = wgpu::LoadOp::Clear(target.background);
         let stencil_ops = wgpu::Operations {
@@ -299,7 +299,7 @@ impl ScenePipeline {
             store: wgpu::StoreOp::Store,
         };
         let mut pass = begin_pass(encoder, "solid pass", target, color_load, stencil_ops);
-        pass.set_bind_group(0, camera.bind_group(), &[]);
+        pass.set_bind_group(0, group, &[]);
 
         pass.set_pipeline(&self.world);
         for mesh in &self.meshes {
@@ -317,7 +317,7 @@ impl ScenePipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &FrameTarget<'_>,
-        camera: &Camera,
+        group: &wgpu::BindGroup,
     ) {
         let stencil_ops = wgpu::Operations {
             load: wgpu::LoadOp::Load,
@@ -325,7 +325,7 @@ impl ScenePipeline {
         };
         let color_load = wgpu::LoadOp::Load;
         let mut pass = begin_pass(encoder, "ghost pass", target, color_load, stencil_ops);
-        pass.set_bind_group(0, camera.bind_group(), &[]);
+        pass.set_bind_group(0, group, &[]);
 
         pass.set_stencil_reference(0);
         for pipeline in [&self.ghost_depth, &self.ghost_color] {

@@ -83,14 +83,15 @@ surface** built from it (architecture rule 5). `Renderer::new` takes an
     configures the swapchain, allocates the depth buffer, and builds the scene
     pipelines. **No texture parameter** - the flat-shaded meshes are untextured,
     so the old `tile_texture: &Image` argument is gone.
-- `resize(&mut self, width: u32, height: u32)` - reconfigure the surface and
-  recreate the depth buffer to match (ignores a zero dimension, i.e. a minimized
-  window). The camera keeps its own copy of the size, so also call
-  `Camera::update_window_size`.
-- `render(&mut self, world: &World, camera: &mut Camera) -> Result<(),
+- `resize(&mut self, camera: &mut Camera, width: u32, height: u32)` -
+  reconfigure the surface, recreate the depth buffer and set `camera` to the new
+  size (ignores a zero dimension, i.e. a minimized window). `new` sets the
+  camera to the window's first size the same way.
+- `render(&mut self, world: &World, camera: &Camera) -> Result<(),
   RendererError>`
-  - project `world`'s drawables through `camera`, clear color and depth, draw
-    the depth-tested meshes (solid pass, then the ghost pass), present.
+  - upload `camera`'s projection, project `world`'s drawables through it,
+    clear color and depth, draw the depth-tested meshes (solid pass, then the
+    ghost pass), present.
     **Transient** surface errors are absorbed here (`Lost`/`Outdated`
     reconfigure and skip the frame) so `app` never has to name a `wgpu` type;
     only an unrecoverable error surfaces.
@@ -106,8 +107,12 @@ cursor position (physical pixels, top-left origin) to the point on the
 horizontal plane through the `look_at` point, plus the view ray toward the
 viewer. The sample game uses it for mouse aiming. `look_at(center)` (M4)
 re-centres the view so the camera can follow an actor, and `pan` shifts it.
-`zoom_by(factor)` magnifies for factors below 1. `update_window_size` must be
-called whenever the window is resized. Free rotation is still deferred (see
+`zoom_by(factor)` magnifies for factors below 1. The `Renderer` keeps the
+camera's window size current (see `resize`). The camera is plain data, owned by
+the game's `Context` and testable without a GPU. The uniform buffer and bind
+group belong to the `Renderer`, which writes the projection on every `render`
+call: the write is tiny, and a camera that follows an actor changes every frame
+anyway. Free rotation is still deferred (see
 RN1).
 
 **`Shape`** - the appearance **component** a game attaches to entities (the
