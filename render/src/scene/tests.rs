@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use isomancy_math::{OrthSpace, Transform, Vector};
 
 use super::*;
+use crate::camera::{Camera, CameraGpu};
 use crate::renderer::create_depth_view;
 
 type Gpu = (wgpu::Device, wgpu::Queue);
@@ -72,11 +73,14 @@ fn extent() -> wgpu::Extent3d {
 }
 
 /// Draw `world` on black and return the RGBA pixels, row by row from the top.
+///
+/// Sets `camera` to the image size first, as the renderer does for the window.
 fn render(world: &World, camera: &mut Camera) -> Image {
     let (device, queue) = &*GPU;
-    camera.init(device, queue.clone(), (SIZE, SIZE));
-    let mut scene = ScenePipeline::new(device, &surface_config(), camera);
-    camera.upload();
+    camera.update_window_size((SIZE, SIZE));
+    let camera_gpu = CameraGpu::new(device);
+    let mut scene = ScenePipeline::new(device, &surface_config(), camera_gpu.bind_layout());
+    camera_gpu.upload(queue, camera);
     scene.set_instances(device, queue, world);
 
     let color = device.create_texture(&wgpu::TextureDescriptor {
@@ -95,7 +99,7 @@ fn render(world: &World, camera: &mut Camera) -> Image {
         depth: &create_depth_view(device, &surface_config()),
         background: wgpu::Color::BLACK,
     };
-    scene.draw(&mut encoder, &target, camera);
+    scene.draw(&mut encoder, &target, camera_gpu.bind_group());
     read_pixels(device, queue, encoder, &color)
 }
 

@@ -63,13 +63,12 @@ impl<G: Game> Runner<G> {
 
     /// Pass a new window size to the camera and the renderer.
     ///
-    /// Ignored before the renderer exists. The camera gets at least one pixel
-    /// in each direction, so a minimized window cannot give it a zero size.
+    /// Ignored before the renderer exists. The renderer sets the camera's size,
+    /// and ignores the zero size of a minimized window.
     fn resize(&mut self, size: PhysicalSize<u32>) {
         let (w, h) = (size.width, size.height);
         if let Some(renderer) = self.renderer.as_mut() {
-            self.context.camera.update_window_size((w.max(1), h.max(1)));
-            renderer.resize(w, h);
+            renderer.resize(&mut self.context.camera, w, h);
         }
     }
 
@@ -85,7 +84,7 @@ impl<G: Game> Runner<G> {
 
         let dt = self.clock.tick().as_secs_f32();
         self.game.update(&mut self.context, dt);
-        let res = renderer.render(&self.context.world, &mut self.context.camera);
+        let res = renderer.render(&self.context.world, &self.context.camera);
         self.context.input.end_frame();
         if let Err(err) = res {
             self.fail(event_loop, AppError::Renderer(err));

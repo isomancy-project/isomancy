@@ -54,19 +54,61 @@ pub struct Camera {
     look_at: WorldPoint,
     /// Zoom factor; `< 1.0` magnifies. Kept positive by [`Camera::zoom_by`].
     zoom: f32,
-    /// Set when any of the above values changed since the last
-    /// [`upload`](Camera::upload).
-    dirty: bool,
-
-    gpu: Option<CameraGpu>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-struct CameraGpu {
-    queue: wgpu::Queue,
+/// The GPU side of a [`Camera`]: the uniform buffer the shaders read the
+/// projection from, and its bind group. The [`Renderer`](crate::Renderer) owns
+/// one and fills it from the game's camera each frame.
+#[derive(Debug)]
+pub(crate) struct CameraGpu {
     buffer: wgpu::Buffer,
-    pub bind_group: wgpu::BindGroup,
-    pub bind_layout: wgpu::BindGroupLayout,
+    bind_group: wgpu::BindGroup,
+    bind_layout: wgpu::BindGroupLayout,
+}
+
+impl CameraGpu {
+    /// Allocate the uniform buffer and its bind group. The buffer holds no
+    /// projection until the first [`upload`](Self::upload).
+    pub(crate) fn new(device: &wgpu::Device) -> Self {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Camera Uniform Buffer"),
+            size: std::mem::size_of::<CameraUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let (bind_layout, bind_group) = camera_binding(device, &buffer);
+        Self {
+            buffer,
+            bind_group,
+            bind_layout,
+        }
+    }
+
+    /// The bind group that holds the camera's uniform buffer.
+    #[inline]
+    #[must_use]
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
+        &self.bind_group
+    }
+
+    /// The layout of [`bind_group`](Self::bind_group), for building pipelines.
+    #[inline]
+    #[must_use]
+    pub(crate) fn bind_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.bind_layout
+    }
+
+    /// Write `camera`'s projection to the uniform buffer.
+    ///
+    /// Writes every call, without checking for changes: the write is small, and a
+    /// camera that follows an actor changes every frame anyway.
+    pub(crate) fn upload(&self, queue: &wgpu::Queue, camera: &Camera) {
+        let uniform = CameraUniform {
+            view_proj: camera.view_proj(),
+            world_to_reference: Matrix::homogeneous(&WorldSpace::BASIS, &WorldVector::ZERO),
+        };
+        queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
+    }
 }
 
 #[repr(C)]
@@ -81,84 +123,31 @@ struct CameraUniform {
 
 impl Default for Camera {
     fn default() -> Self {
-        Self {
-            wsize: (1.0, 1.0),
-            look_at: WorldPoint::ZERO,
-            zoom: 1.0,
-            dirty: false,
-            gpu: None,
-        }
+        Self::new()
     }
 }
 
 impl Camera {
     /// A camera centered on the grid origin at unit zoom.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Initialize the gpu queue and buffer for the camera.
-    ///
-    /// This function must be called before any objects can be displayed via a
-    /// camera instance.
-    pub fn init(&mut self, device: &wgpu::Device, queue: wgpu::Queue, size: (u32, u32)) {
-        self.update_window_size(size);
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Camera Uniform Buffer"),
-            size: std::mem::size_of::<CameraUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let (bind_layout, bind_group) = camera_binding(device, &buffer);
-        self.gpu = Some(CameraGpu {
-            queue,
-            buffer,
-            bind_group,
-            bind_layout,
-        })
-    }
-
-    /// The bind group that holds the camera's uniform buffer.
-    ///
-    /// # Panics
-    ///
-    /// If [`init`](Camera::init) has not been called.
-    #[inline]
-    #[must_use]
-    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
-        let Some(gpu) = &self.gpu else {
-            panic!("Camera is not initialized.");
-        };
-        &gpu.bind_group
-    }
-
-    /// The layout of [`bind_group`](Camera::bind_group), for building pipelines.
-    ///
-    /// # Panics
-    ///
-    /// If [`init`](Camera::init) has not been called.
-    #[inline]
-    #[must_use]
-    pub(crate) fn bind_layout(&self) -> &wgpu::BindGroupLayout {
-        let Some(gpu) = &self.gpu else {
-            panic!("Camera is not initialized.");
-        };
-        &gpu.bind_layout
+    pub const fn new() -> Self {
+        Self {
+            wsize: (1.0, 1.0),
+            look_at: WorldPoint::ZERO,
+            zoom: 1.0,
+        }
     }
 
     /// Update the window size.
     ///
     /// `size` is in pixel.
-    pub fn update_window_size(&mut self, size: (u32, u32)) {
+    pub(crate) fn update_window_size(&mut self, size: (u32, u32)) {
         self.wsize = (size.0.max(1) as f32, size.1.max(1) as f32);
-        self.dirty = true;
     }
 
     /// Shift the view by `delta` world space units (e.g. from drag or arrow keys).
     pub fn pan(&mut self, delta: WorldVector) {
         self.look_at += delta;
-        self.dirty = true;
     }
 
     /// Center the view on `center` world space units - the follow-a-target
@@ -169,7 +158,6 @@ impl Camera {
     /// the camera track that actor.
     pub fn look_at(&mut self, center: WorldPoint) {
         self.look_at = center;
-        self.dirty = true;
     }
 
     /// Multiply the current zoom, clamped to a sane range so the view can't
@@ -177,7 +165,6 @@ impl Camera {
     /// of the world.
     pub fn zoom_by(&mut self, factor: f32) {
         self.zoom = (self.zoom * factor).clamp(0.1, 10.0);
-        self.dirty = true;
     }
 
     /// Unproject the window pixel `px` into the world.
@@ -193,27 +180,6 @@ impl Camera {
     pub fn pixel_to_world(&self, px: (f32, f32)) -> (WorldPoint, WorldVector) {
         let point = self.unprojection().dot(&self.normalize_pixel(px));
         (point, Self::toward_viewer())
-    }
-
-    /// Write the projection to the GPU if it changed since the last call.
-    ///
-    /// # Panics
-    ///
-    /// If [`init`](Camera::init) has not been called.
-    pub(crate) fn upload(&mut self) {
-        let Some(gpu) = &self.gpu else {
-            panic!("Camera is not initialized.");
-        };
-        if !self.dirty {
-            return;
-        }
-        let uniform = CameraUniform {
-            view_proj: self.view_proj(),
-            world_to_reference: Matrix::homogeneous(&WorldSpace::BASIS, &WorldVector::ZERO),
-        };
-        gpu.queue
-            .write_buffer(&gpu.buffer, 0, bytemuck::bytes_of(&uniform));
-        self.dirty = false;
     }
 
     /// The matrix from homogeneous world coordinates to clip space.

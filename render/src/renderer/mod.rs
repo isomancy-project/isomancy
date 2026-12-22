@@ -16,7 +16,7 @@ use std::sync::Arc;
 use isomancy_core::ecs::World;
 use winit::window::Window;
 
-use crate::camera::Camera;
+use crate::camera::{Camera, CameraGpu};
 use crate::scene::{FrameTarget, ScenePipeline};
 
 /// The depth buffer format, shared by the depth texture and the pipelines'
@@ -44,6 +44,7 @@ pub struct Renderer {
     config: wgpu::SurfaceConfiguration,
     depth_view: wgpu::TextureView,
     scene: ScenePipeline,
+    camera_gpu: CameraGpu,
 }
 
 impl Renderer {
@@ -51,6 +52,7 @@ impl Renderer {
     ///
     /// Blocks on `wgpu`'s asynchronous adapter/device requests. The `Arc<Window>`
     /// is handed to the surface, which keeps the window alive for its own life.
+    /// `camera` is set to the window size.
     ///
     /// # Errors
     /// A [`RendererError`] if any `wgpu` init step fails (no surface, no adapter,
@@ -66,8 +68,9 @@ impl Renderer {
         } = pollster::block_on(Gpu::init(window, width, height))?;
 
         let depth_view = create_depth_view(&device, &config);
-        camera.init(&device, queue.clone(), (width, height));
-        let scene = ScenePipeline::new(&device, &config, camera);
+        camera.update_window_size((width, height));
+        let camera_gpu = CameraGpu::new(&device);
+        let scene = ScenePipeline::new(&device, &config, camera_gpu.bind_layout());
 
         Ok(Self {
             surface,
@@ -76,15 +79,16 @@ impl Renderer {
             config,
             depth_view,
             scene,
+            camera_gpu,
         })
     }
 
     /// Reconfigure the surface to a new size, recreating the depth buffer to match.
     ///
     /// A zero dimension (a minimized window) is ignored - configuring a
-    /// zero-sized surface is invalid. The camera keeps its own copy of the size, so
-    /// also call [`Camera::update_window_size`].
-    pub fn resize(&mut self, width: u32, height: u32) {
+    /// zero-sized surface is invalid, and `camera` keeps its last size. Otherwise
+    /// `camera` is set to the new size.
+    pub fn resize(&mut self, camera: &mut Camera, width: u32, height: u32) {
         if width == 0 || height == 0 {
             return;
         }
@@ -92,10 +96,11 @@ impl Renderer {
         self.config.height = height;
         self.surface.configure(&self.device, &self.config);
         self.depth_view = create_depth_view(&self.device, &self.config);
+        camera.update_window_size((width, height));
     }
 
-    /// Draw one frame: project `world`'s meshes through `camera`, clear color and
-    /// depth, draw the depth-tested scene, and present.
+    /// Draw one frame: upload `camera`'s projection, project `world`'s meshes
+    /// through it, clear color and depth, draw the depth-tested scene, and present.
     ///
     /// Transient surface errors are handled here so `app` never has to know
     /// `wgpu` - `Lost`/`Outdated` reconfigure and skip the frame, `Timeout` is
@@ -104,8 +109,8 @@ impl Renderer {
     /// # Errors
     /// [`RendererError::Surface`] on an unrecoverable surface error (a validation
     /// failure); the caller should treat it as fatal.
-    pub fn render(&mut self, world: &World, camera: &mut Camera) -> Result<(), RendererError> {
-        camera.upload();
+    pub fn render(&mut self, world: &World, camera: &Camera) -> Result<(), RendererError> {
+        self.camera_gpu.upload(&self.queue, camera);
         self.scene.set_instances(&self.device, &self.queue, world);
 
         use wgpu::CurrentSurfaceTexture as Frame;
@@ -132,7 +137,8 @@ impl Renderer {
             depth: &self.depth_view,
             background: CLEAR_COLOR,
         };
-        self.scene.draw(&mut encoder, &target, camera);
+        self.scene
+            .draw(&mut encoder, &target, self.camera_gpu.bind_group());
 
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
