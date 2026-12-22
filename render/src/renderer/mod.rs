@@ -266,3 +266,17 @@ impl Error for RendererError {
         }
     }
 }
+
+// The window test runs `winit` off the main thread, which macOS forbids.
+#[cfg(all(
+    test,
+    any(
+        windows,
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+    )
+))]
+mod tests;

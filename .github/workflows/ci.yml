@@ -40,7 +40,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends mesa-vulkan-drivers
-      - run: cargo test --locked -p isomancy-renderer -- --ignored
+      # The runner has no display either, so the window test is skipped.
+      - run: cargo test --locked -p isomancy-renderer -- --ignored --skip renderer::tests
 
   # Creates a game with `isomancy new` against this engine and builds it.
   new-project:
