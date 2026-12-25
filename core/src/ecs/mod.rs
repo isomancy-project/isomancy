@@ -12,6 +12,8 @@
 //!   `insert` / `remove` / `get` / `get_mut`, and per-type `query` / `query_mut`.
 //! - **Component** - any `'static` type is storable (blanket [`Component`] impl);
 //!   game components (tiles, health, …) are defined in each game, never here.
+//!   The optional [`derive(Component)`](derive@Component) only adds conversions
+//!   between a tuple struct and its contents.
 //! - **System** - just a function that takes `&mut World` (see [`System`]).
 //!
 //! Storage is one `Vec<Option<T>>` per component type, indexed by entity index
@@ -42,6 +44,8 @@
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
+
+pub use isomancy_core_derive::Component;
 
 /// A lightweight handle to an entity: an `index` into the component storages
 /// plus a `generation` that disambiguates reuse of that index.

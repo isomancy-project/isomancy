@@ -79,7 +79,7 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
 - Produces, private to the derive crate:
   `fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream>`.
 
-- [ ] **Step 1: Add the crate.** Name it `isomancy-core-derive`, with
+- [x] **Step 1: Add the crate.** Name it `isomancy-core-derive`, with
   `proc-macro = true`, the inherited workspace fields and `[lints] workspace =
   true`, as in `core/Cargo.toml`. In the root `Cargo.toml`, add `core/derive`
   to `members` and `syn = "2"`, `quote = "1"` and `proc-macro2 = "1"` to
@@ -117,6 +117,9 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
 
   #[derive(Component)]
   struct Label<'a>(&'a str);
+
+  #[derive(Component)]
+  struct Tagged<T>(u32, T);
   ```
 
   | Test | Asserts |
@@ -125,6 +128,7 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
   | `fields_of_one_type_keep_their_order` | `Movement::from(([1.0; 3], [2.0; 3]))` has `[1.0; 3]` in `.0`, and converts back to the same tuple |
   | `fields_of_different_types_convert_as_a_tuple` | `("a".to_string(), 1)` survives the round trip through `Named` |
   | `generic_structs_convert` | `[1_u8, 2, 3, 4]` survives `Color`, `([1_u8, 2], 7)` survives `Grid`, and `"x"` survives `Label` |
+  | `a_bare_type_parameter_is_allowed_among_several_fields` | `(1, "x")` survives the round trip through `Tagged` |
   | `a_derived_component_is_stored_like_any_other` | After `world.insert(e, Angle(0.5))`, `world.get::<Angle>(e)` is `Some(&Angle(0.5))` |
   | `a_struct_from_a_macro_converts` | A `macro_rules!` macro taking `$name:ident, $inner:ty` declares `Mass(f32)`; `2.0` survives the round trip |
   | `shadowed_names_do_not_matter` | In a module that declares `trait From {}` and an empty `mod std {}`, a derived `Shadowed(pub u8)` converts from and to `3` |
@@ -141,12 +145,12 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
 
   The second message names the real struct and parameter instead of `W` and `T`.
 
-- [ ] **Step 4: Check that they fail.** Run `cargo test -p isomancy-core-derive`:
+- [x] **Step 4: Check that they fail.** Run `cargo test -p isomancy-core-derive`:
   both tests fail because `expand` returns `Ok`. Run
   `cargo test -p isomancy-core`: it fails to compile with E0277 or E0308,
   because the `From` impls are missing.
 
-- [ ] **Step 5: Implement `expand`.**
+- [x] **Step 5: Implement `expand`.**
   - The contents are the field's type for one field, and a tuple of all field
     types otherwise. Generate `From` from the contents and back.
   - `Generics::split_for_impl` supplies the parameters, bounds and `where`
@@ -157,12 +161,12 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
   - Point errors at the struct's name, or at the field's type for a bare
     parameter.
 
-- [ ] **Step 6: Document the macro.** Its doc comment describes the conversions
+- [x] **Step 6: Document the macro.** Its doc comment describes the conversions
   and warns that they bypass private fields. Add one doctest that converts a
   struct, and a `compile_fail` doctest for a struct with named fields. Mention
   the derive in the `core::ecs` module docs, under **Component**.
 
-- [ ] **Step 7: Check that the tests pass** with the commands from the global
+- [x] **Step 7: Check that the tests pass** with the commands from the global
   constraints. `git diff Cargo.lock` shows only the new crate and `core`'s
   dependency on it.
 
@@ -176,7 +180,7 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
   - `.claude/agents/core-agent.md`: the agent also owns `core/derive/`. Rule 1
     links to golden rule 1 for the exception.
 
-- [ ] **Step 9: Commit** as `feat(core): Derive conversions for components`.
+- [x] **Step 9: Commit** as `feat(core): Derive conversions for components`.
 
 ## Task 2: Borrows with `AsRef` and `AsMut`
 

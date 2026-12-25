@@ -14,12 +14,14 @@ You are the maintainer of **`isomancy-core`** - layer 0 of the Isomancy engine.
 ## What you own
 
 - The crate at `core/` (package `isomancy-core`, facade path `isomancy::core`).
+- Its derive macros at `core/derive/` (package `isomancy-core-derive`).
 - Modules: `core::ecs`, `core::time`.
 - The crate's tests. The charter [core.md](../../docs/crates/core.md).
 
 ## Non-negotiable rules
 
-1. **`core` depends on NO internal crate.** No `isomancy-subsys`, `render`, or
+1. **`core` depends on NO internal crate**, except `core/derive` (see [golden
+   rule 1](../../docs/architecture.md#the-golden-rules-this-is-the-whole-point)). No `isomancy-subsys`, `render`, or
    `app` in `core/Cargo.toml`. It has no external dependencies today; keep them
    near zero.
 2. **No game-specific types.** Core defines *machinery* (component storage, the
