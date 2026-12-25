@@ -61,6 +61,9 @@ types come from
     needs one.
 - `Component` - a marker trait, **blanket-implemented** for every `'static`
   type, so game data types are storable without writing `impl Component`.
+- `#[derive(Component)]` - optional; generates the conversions between a tuple
+  struct and its contents, and borrows of a single field or of those marked
+  `#[as_ref]`. See the [design](../superpowers/specs/2026-12-23-component-derive-design.md).
 - `System` - a `type System = fn(&mut World)` alias; systems are plain functions
   (no scheduler in v1). A system needing more inputs just takes more parameters.
 - Component storage - internal: one `Vec<Option<T>>` per component type behind a
@@ -100,8 +103,9 @@ types come from
 
 ## Dependencies
 
-- **Internal:** none. `core` sits at layer 0 and must never depend on another
-  workspace crate (architecture rule 1).
+- **Internal:** only `isomancy-core-derive` (at `core/derive/`), which holds
+  the derive macro. See [golden rule
+  1](../architecture.md#the-golden-rules-this-is-the-whole-point).
 - **External:** `isomancy-math` and `isomancy-setup`, the separate projects
   for math and the `WorldSpace` (they are not workspace crates, so rule 1
   holds). `serde` (derive) for components may be added once `persistence`

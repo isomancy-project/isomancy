@@ -823,8 +823,18 @@ dependencies = [
 name = "isomancy-core"
 version = "0.2.0"
 dependencies = [
+ "isomancy-core-derive",
  "isomancy-math",
  "isomancy-setup",
+]
+
+[[package]]
+name = "isomancy-core-derive"
+version = "0.2.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

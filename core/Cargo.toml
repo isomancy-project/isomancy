@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 isomancy-math.workspace = true
 isomancy-setup.workspace = true
+isomancy-core-derive = { path = "derive" }

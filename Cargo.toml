@@ -27,11 +27,12 @@ resolver = "2"
 # Engine crates live at the repo root, one dir per layer, added just-in-time.
 # The root package above (the `isomancy` facade) is itself a workspace member.
 #   core/     layer 0 - isomancy-core        (re-exported as `isomancy::core`)
+#   core/derive  isomancy-core-derive - the derive macros of core (used through core)
 #   subsys/*  layer 1 - isomancy-subsys
 #   render/   layer 2 - isomancy-renderer
 #   app/      layer 3 - isomancy-app (the facade depends on it)
 #   cli/      isomancy-cli - the `isomancy` command (depends on no engine crate)
-members = ["core", "subsys", "render", "app", "cli"]
+members = ["core", "core/derive", "subsys", "render", "app", "cli"]
 
 # Shared dependency versions. Crates opt in with `foo.workspace = true` so the
 # whole workspace pins one version (keeps the single-`cargo build` invariant, R15).
@@ -50,6 +51,9 @@ wgpu = "30.0.0"
 winit = "0.30"
 pollster = "1.0.1"
 bytemuck = { version = "1.25.2", features = ["derive", "min_const_generics"] }
+syn = { version = "2.0" }
+quote = "1.0"
+proc-macro2 = "1.0"
 
 # House coding rules, machine-checked at `warn` (see CONVENTIONS.md). Crates opt
 # in with `[lints] workspace = true`. Thresholds live in clippy.toml.

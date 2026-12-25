@@ -1,6 +1,6 @@
-//! Tests for the ECS: spawning, despawning, components and queries.
+//! Tests for the ECS: spawning, despawning, components, queries and the `Component` derive.
 
-use super::{Entity, World};
+use super::{Component, Entity, World};
 
 // Plain data types double as components thanks to the blanket `Component` impl.
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -183,4 +183,152 @@ fn a_system_is_just_a_function_over_the_world() {
     apply_damage(&mut world);
     apply_damage(&mut world);
     assert_eq!(world.get::<Health>(e), Some(&Health(10)));
+}
+
+#[derive(Component, Debug, PartialEq)]
+struct Angle(f32);
+
+#[derive(Component)]
+struct Movement([f32; 3], [f32; 3]);
+
+#[derive(Component)]
+struct Named(
+    /// A doc comment is an attribute too, and must not disturb the marker.
+    #[as_ref]
+    String,
+    u32,
+);
+
+#[derive(Component)]
+struct Color<T: Copy>([T; 4]);
+
+#[derive(Component)]
+struct Grid<T, const N: usize>([T; N], usize)
+where
+    T: Copy;
+
+#[derive(Component)]
+struct Label<'a>(&'a str);
+
+#[derive(Component)]
+struct Tagged<T>(u32, T);
+
+#[derive(Component)]
+struct Marked(#[as_ref] u8);
+
+#[test]
+fn one_field_converts_both_ways() {
+    assert_eq!(Angle(0.5), Angle::from(0.5));
+    assert_eq!(0.5, f32::from(Angle(0.5)));
+}
+
+#[test]
+fn fields_of_one_type_keep_their_order() {
+    let movement = Movement::from(([1.0; 3], [2.0; 3]));
+    assert_eq!([1.0; 3], movement.0);
+    assert_eq!([2.0; 3], movement.1);
+
+    let (first, second) = movement.into();
+    assert_eq!(([1.0; 3], [2.0; 3]), (first, second));
+}
+
+#[test]
+fn fields_of_different_types_convert_as_a_tuple() {
+    let (name, count) = Named::from(("a".to_string(), 1)).into();
+    assert_eq!(("a".to_string(), 1), (name, count));
+}
+
+#[test]
+fn generic_structs_convert() {
+    let channels: [u8; 4] = Color::from([1, 2, 3, 4]).into();
+    assert_eq!([1, 2, 3, 4], channels);
+
+    let (cells, width) = Grid::from(([1_u8, 2], 7)).into();
+    assert_eq!(([1, 2], 7), (cells, width));
+
+    let text: &str = Label::from("x").into();
+    assert_eq!("x", text);
+}
+
+#[test]
+fn a_bare_type_parameter_is_allowed_among_several_fields() {
+    let (id, tag) = Tagged::from((1, "x")).into();
+    assert_eq!((1, "x"), (id, tag));
+}
+
+#[test]
+fn one_field_is_borrowed_without_a_marker() {
+    let mut angle = Angle(0.5);
+    assert_eq!(&0.5, angle.as_ref());
+
+    *angle.as_mut() = 1.5;
+    assert_eq!(Angle(1.5), angle);
+}
+
+#[test]
+fn a_marked_field_is_borrowed() {
+    let mut named = Named("a".to_string(), 1);
+    let name: &mut String = named.as_mut();
+    name.push('b');
+
+    let name: &String = named.as_ref();
+    assert_eq!("ab", name);
+    assert_eq!(1, named.1);
+}
+
+#[test]
+fn a_marker_on_a_single_field_changes_nothing() {
+    let mut marked = Marked(3);
+    assert_eq!(&3, marked.as_ref());
+
+    *marked.as_mut() = 4;
+    assert_eq!(4, marked.0);
+}
+
+#[test]
+fn a_derived_component_is_stored_like_any_other() {
+    let mut world = World::new();
+    let e = world.spawn();
+    world.insert(e, Angle(0.5));
+    assert_eq!(Some(&Angle(0.5)), world.get::<Angle>(e));
+}
+
+#[test]
+fn a_struct_from_a_macro_converts() {
+    // `$inner` reaches the derive inside an invisible group.
+    macro_rules! wrapper {
+        ($name:ident, $inner:ty) => {
+            #[derive(Component)]
+            struct $name($inner);
+        };
+    }
+    wrapper!(Mass, f32);
+
+    assert_eq!(2.0, f32::from(Mass::from(2.0)));
+}
+
+/// Declares names that would capture `From` or `std::` in the generated code.
+mod shadowing {
+    #[allow(dead_code)]
+    trait From {}
+    #[allow(dead_code)]
+    mod std {}
+
+    #[derive(super::Component)]
+    pub struct Shadowed(pub u8);
+}
+
+#[test]
+fn shadowed_names_do_not_matter() {
+    assert_eq!(3, u8::from(shadowing::Shadowed::from(3)));
+}
+
+#[test]
+fn a_private_type_can_be_wrapped() {
+    #[derive(Debug, PartialEq)]
+    struct Secret;
+    #[derive(Component)]
+    pub struct Open(Secret);
+
+    assert_eq!(Secret, Open::from(Secret).into());
 }
