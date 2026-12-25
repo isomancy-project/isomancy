@@ -13,7 +13,7 @@
 //! - **Component** - any `'static` type is storable (blanket [`Component`] impl);
 //!   game components (tiles, health, …) are defined in each game, never here.
 //!   The optional [`derive(Component)`](derive@Component) only adds conversions
-//!   between a tuple struct and its contents.
+//!   and borrows between a tuple struct and its contents.
 //! - **System** - just a function that takes `&mut World` (see [`System`]).
 //!
 //! Storage is one `Vec<Option<T>>` per component type, indexed by entity index

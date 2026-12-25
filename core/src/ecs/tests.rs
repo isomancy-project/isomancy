@@ -192,7 +192,12 @@ struct Angle(f32);
 struct Movement([f32; 3], [f32; 3]);
 
 #[derive(Component)]
-struct Named(String, u32);
+struct Named(
+    /// A doc comment is an attribute too, and must not disturb the marker.
+    #[as_ref]
+    String,
+    u32,
+);
 
 #[derive(Component)]
 struct Color<T: Copy>([T; 4]);
@@ -207,6 +212,9 @@ struct Label<'a>(&'a str);
 
 #[derive(Component)]
 struct Tagged<T>(u32, T);
+
+#[derive(Component)]
+struct Marked(#[as_ref] u8);
 
 #[test]
 fn one_field_converts_both_ways() {
@@ -246,6 +254,35 @@ fn generic_structs_convert() {
 fn a_bare_type_parameter_is_allowed_among_several_fields() {
     let (id, tag) = Tagged::from((1, "x")).into();
     assert_eq!((1, "x"), (id, tag));
+}
+
+#[test]
+fn one_field_is_borrowed_without_a_marker() {
+    let mut angle = Angle(0.5);
+    assert_eq!(&0.5, angle.as_ref());
+
+    *angle.as_mut() = 1.5;
+    assert_eq!(Angle(1.5), angle);
+}
+
+#[test]
+fn a_marked_field_is_borrowed() {
+    let mut named = Named("a".to_string(), 1);
+    let name: &mut String = named.as_mut();
+    name.push('b');
+
+    let name: &String = named.as_ref();
+    assert_eq!("ab", name);
+    assert_eq!(1, named.1);
+}
+
+#[test]
+fn a_marker_on_a_single_field_changes_nothing() {
+    let mut marked = Marked(3);
+    assert_eq!(&3, marked.as_ref());
+
+    *marked.as_mut() = 4;
+    assert_eq!(4, marked.0);
 }
 
 #[test]

@@ -62,7 +62,8 @@ types come from
 - `Component` - a marker trait, **blanket-implemented** for every `'static`
   type, so game data types are storable without writing `impl Component`.
 - `#[derive(Component)]` - optional; generates the conversions between a tuple
-  struct and its contents. See the [design](../superpowers/specs/2026-12-23-component-derive-design.md).
+  struct and its contents, and borrows of a single field or of those marked
+  `#[as_ref]`. See the [design](../superpowers/specs/2026-12-23-component-derive-design.md).
 - `System` - a `type System = fn(&mut World)` alias; systems are plain functions
   (no scheduler in v1). A system needing more inputs just takes more parameters.
 - Component storage - internal: one `Vec<Option<T>>` per component type behind a

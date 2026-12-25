@@ -1,9 +1,9 @@
 //! The derive macros of `isomancy-core`, which re-exports them. Use them from there.
 
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
 use syn::{
-    parse_macro_input, punctuated::Punctuated, Data, DeriveInput, Field, Fields, Generics, Ident,
-    Index, Token, Type,
+    parse_macro_input, punctuated::Punctuated, spanned::Spanned, Data, DeriveInput, Field, Fields,
+    Generics, Ident, Index, Token, Type,
 };
 
 fn shape_mismatch_message(name: &Ident) -> syn::Error {
@@ -22,7 +22,7 @@ fn shape_mismatch_message(name: &Ident) -> syn::Error {
 /// The derive is optional: any `'static` type is a component without it.
 ///
 /// The conversions ignore field visibility. Do not derive them for a type whose private
-/// fields protect a rule, because anyone could then build it from any contents.
+/// fields protect a rule, because anyone could then build it from any contents or change them.
 ///
 /// ```
 /// use isomancy_core_derive::Component;
@@ -40,6 +40,37 @@ fn shape_mismatch_message(name: &Ident) -> syn::Error {
 /// assert_eq!(("tree".to_string(), 12), (text, size));
 /// ```
 ///
+/// # Borrowing a field
+///
+/// A struct with one field also implements `AsRef` and `AsMut` for it. With several fields,
+/// mark each field to borrow with `#[as_ref]`, which generates both traits:
+///
+/// ```
+/// use isomancy_core_derive::Component;
+///
+/// #[derive(Component)]
+/// struct Label(#[as_ref] String, u8);
+///
+/// let mut label = Label("tree".to_string(), 12);
+/// let text: &mut String = label.as_mut();
+/// text.push('s');
+///
+/// let text: &String = label.as_ref();
+/// assert_eq!("trees", text);
+/// ```
+///
+/// Unmarked fields are not borrowed:
+///
+/// ```compile_fail,E0599
+/// use isomancy_core_derive::Component;
+///
+/// #[derive(Component)]
+/// struct Label(String, u8);
+///
+/// let label = Label("tree".to_string(), 12);
+/// let text: &String = label.as_ref();
+/// ```
+///
 /// # Errors
 ///
 /// Only tuple structs with at least one field are supported. Structs with named fields
@@ -55,7 +86,19 @@ fn shape_mismatch_message(name: &Ident) -> syn::Error {
 /// Neither does a single field that is just a type parameter, such as `Wrapper<T>(T)`,
 /// because Rust does not allow `From<Wrapper<T>>` for any `T`. The same applies to `Box<T>`,
 /// which the compiler reports as an "uncovered type parameter".
-#[proc_macro_derive(Component)]
+///
+/// Marked fields must have different types. Two aliases of one type are the same type:
+///
+/// ```compile_fail,E0119
+/// use isomancy_core_derive::Component;
+///
+/// type Width = f32;
+/// type Height = f32;
+///
+/// #[derive(Component)]
+/// struct Size(#[as_ref] Width, #[as_ref] Height);
+/// ```
+#[proc_macro_derive(Component, attributes(as_ref))]
 pub fn derive_component(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match expand(&input) {
@@ -76,7 +119,7 @@ fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
     let (param_ids, param_types) = get_params(fields);
     let param_names: Vec<_> = param_ids.iter().map(|i| format_ident!("v{i}")).collect();
     let param_ids: Vec<_> = param_ids.iter().map(|&i| Index::from(i)).collect();
-    let ts = quote! {
+    let from = quote! {
         #[automatically_derived]
         impl #impl_generics ::std::convert::From<(#(#param_types),*)>
         for #name #ty_generics #where_clause
@@ -93,6 +136,34 @@ fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 (#(value.#param_ids),*)
             }
         }
+    };
+
+    let borrow_impls = |(id, ty): &(Index, &Type)| {
+        quote_spanned! {
+            ty.span() =>
+            #[automatically_derived]
+            impl #impl_generics ::std::convert::AsRef<#ty>
+            for #name #ty_generics #where_clause
+            {
+                fn as_ref(&self) -> &#ty {
+                    &self.#id
+                }
+            }
+            #[automatically_derived]
+            impl #impl_generics ::std::convert::AsMut<#ty>
+            for #name #ty_generics #where_clause
+            {
+                fn as_mut(&mut self) -> &mut #ty {
+                    &mut self.#id
+                }
+            }
+        }
+    };
+    let borrows: Vec<_> = as_ref_types(fields)?.iter().map(borrow_impls).collect();
+
+    let ts = quote! {
+        #from
+        #(#borrows)*
     };
     Ok(ts)
 }
@@ -155,6 +226,37 @@ fn get_params(fields: &Punctuated<Field, Token![,]>) -> (Vec<usize>, Vec<&Type>)
         .enumerate()
         .map(|(i, field)| (i, &field.ty))
         .unzip()
+}
+
+fn is_marked(field: &Field) -> syn::Result<bool> {
+    let mut markers = field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("as_ref"));
+
+    let Some(marker) = markers.next() else {
+        return Ok(false);
+    };
+    marker
+        .meta
+        .require_path_only()
+        .map_err(|_| syn::Error::new_spanned(marker, "`#[as_ref]` takes no arguments"))?;
+
+    if let Some(repeated) = markers.next() {
+        let message = "`#[as_ref]` is already set on this field";
+        return Err(syn::Error::new_spanned(repeated, message));
+    }
+    Ok(true)
+}
+
+fn as_ref_types(fields: &Punctuated<Field, Token![,]>) -> syn::Result<Vec<(Index, &Type)>> {
+    let mut hits = Vec::new();
+    for (i, field) in fields.iter().enumerate() {
+        if is_marked(field)? || fields.len() == 1 {
+            hits.push((Index::from(i), &field.ty));
+        }
+    }
+    Ok(hits)
 }
 
 #[cfg(test)]

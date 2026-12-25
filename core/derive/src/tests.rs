@@ -39,3 +39,19 @@ fn a_bare_type_parameter_is_rejected() {
         );
     }
 }
+
+#[test]
+fn marker_arguments_are_rejected() {
+    assert_eq!(
+        "`#[as_ref]` takes no arguments",
+        error("struct F(#[as_ref(mut)] u8, u8);")
+    );
+}
+
+#[test]
+fn a_repeated_marker_is_rejected() {
+    assert_eq!(
+        "`#[as_ref]` is already set on this field",
+        error("struct F(#[as_ref] #[as_ref] u8, u8);")
+    );
+}

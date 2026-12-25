@@ -195,10 +195,10 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
 - Produces: the `#[as_ref]` field attribute, declared with
   `attributes(as_ref)` on the macro.
 
-- [ ] **Step 1: Declare the attribute** on the macro, so that the tests can use
+- [x] **Step 1: Declare the attribute** on the macro, so that the tests can use
   it. Mark the first field of `Named`: `struct Named(#[as_ref] String, u32);`.
 
-- [ ] **Step 2: Write the failing borrow tests** in `core/src/ecs/tests.rs`.
+- [x] **Step 2: Write the failing borrow tests** in `core/src/ecs/tests.rs`.
 
   | Test | Asserts |
   | ---- | ------- |
@@ -206,22 +206,22 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
   | `a_marked_field_is_borrowed` | For `Named("a", 1)`, pushing `'b'` through `as_mut()` makes `as_ref()` return `"ab"` and leaves `.1` at `1` |
   | `a_marker_on_a_single_field_changes_nothing` | A derived `Marked(#[as_ref] u8)` compiles, and `Marked(3).as_ref()` is `&3` |
 
-- [ ] **Step 3: Write the failing error tests** in `core/derive/src/tests.rs`.
+- [x] **Step 3: Write the failing error tests** in `core/derive/src/tests.rs`.
 
   | Test | Input | Exact message |
   | ---- | ----- | ------------- |
   | `marker_arguments_are_rejected` | `struct F(#[as_ref(mut)] u8, u8);` | `` `#[as_ref]` takes no arguments `` |
   | `a_repeated_marker_is_rejected` | `struct F(#[as_ref] #[as_ref] u8, u8);` | `` `#[as_ref]` is already set on this field `` |
 
-- [ ] **Step 4: Check that they fail.** The derive crate's new tests fail
+- [x] **Step 4: Check that they fail.** The derive crate's new tests fail
   because `expand` returns `Ok`. `core`'s tests do not compile, because
   `as_ref` and `as_mut` are missing.
 
-- [ ] **Step 5: Implement the borrows.** Generate `AsRef` and `AsMut` for a
+- [x] **Step 5: Implement the borrows.** Generate `AsRef` and `AsMut` for a
   single field and for every marked field. Use `quote_spanned!` with the field
   type's span, so that a conflict between two marked fields points at them.
 
-- [ ] **Step 6: Document `#[as_ref]`** in the macro's doc comment, with a
+- [x] **Step 6: Document `#[as_ref]`** in the macro's doc comment, with a
   doctest that borrows a marked field and these `compile_fail` doctests:
   - two marked fields, of types `A` and `B` that are both aliases of `u8`;
   - `as_ref()` on a struct with two unmarked fields.
@@ -230,7 +230,7 @@ struct and generates the impls. `core::ecs` re-exports the macro next to the
   doctest and read the error. Expect E0119 for the first and E0599 for the
   second.
 
-- [ ] **Step 7: Check that everything passes** with the commands from the global
+- [x] **Step 7: Check that everything passes** with the commands from the global
   constraints. Add `#[as_ref]` to `Component` in `docs/crates/core.md`.
 
-- [ ] **Step 8: Commit** as `feat(core): Derive borrows for components`.
+- [x] **Step 8: Commit** as `feat(core): Derive borrows for components`.
